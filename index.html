@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#111215" />
+  <title>Ink2Vault — Handwritten Notes to Obsidian</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: {
+              bg: '#111215',
+              card: '#1c1e24',
+              elevated: '#252830',
+              border: '#2e323d',
+              accent: '#7c3aed',
+              accentHover: '#6d28d9',
+              text: '#f3f4f6',
+              muted: '#9ca3af'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+    html, body {
+      background-color: #111215;
+      color: #f3f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    .safe-top {
+      padding-top: max(12px, var(--sat));
+    }
+    .safe-bottom {
+      padding-bottom: max(20px, var(--sab));
+    }
+    .touch-target {
+      min-height: 48px;
+      min-width: 48px;
+    }
+    /* Custom scrollbar for dark UI */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111215;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e323d;
+      border-radius: 3px;
+    }
+    /* Crop editor interactive surface */
+    #cropStage {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .crop-box {
+      position: absolute;
+      box-sizing: border-box;
+      touch-action: none;
+    }
+    .crop-handle {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      z-index: 20;
+    }
+    .crop-handle-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      border: 2px solid #111215;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.08); opacity: 0.2; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian-bg text-obsidian-text selection:bg-obsidian-accent selection:text-white">
+
+  <!-- File Protocol Warning Banner -->
+  <div id="fileProtocolBanner" class="hidden bg-amber-950/90 border-b border-amber-600/60 px-4 py-3 text-amber-100 text-sm safe-top">
+    <div class="max-w-xl mx-auto flex items-start justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <p class="leading-snug">
+          <strong class="font-semibold text-amber-300">Local file detected:</strong> Google Drive OAuth requires hosting over <code class="bg-amber-900/70 px-1 rounded">https://</code> or <code class="bg-amber-900/70 px-1 rounded">http://localhost</code>.
+        </p>
+      </div>
+      <button id="dismissFileBannerBtn" type="button" aria-label="Dismiss warning" class="touch-target -my-2 -mr-2 flex items-center justify-center text-amber-300 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header id="mainHeader" class="sticky top-0 z-30 bg-obsidian-bg/95 backdrop-blur-md border-b border-obsidian-border safe-top">
+    <div class="max-w-xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-obsidian-accent/20 border border-obsidian-accent/50 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-lg font-bold tracking-tight text-white leading-none">Ink2Vault</h1>
+          <p class="text-[11px] text-obsidian-muted mt-0.5 truncate">Stateless Vision &rarr; Obsidian</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Drive Auth Status Pill -->
+        <button id="driveAuthBadge" type="button" class="touch-target px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border hover:border-obsidian-accent/60 active:scale-[0.98] transition flex items-center gap-2 text-xs font-medium">
+          <span id="driveStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="driveStatusText" class="truncate max-w-[115px]">Connect Drive</span>
+        </button>
+
+        <!-- Settings Button -->
+        <button id="openSettingsBtn" type="button" aria-label="Open Settings" class="touch-target rounded-xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-accent/60 active:scale-[0.98] transition flex items-center justify-center text-obsidian-text">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-4 pt-5 pb-10 safe-bottom flex flex-col gap-5">
+
+    <!-- Setup Prompt Card (shown if API key or Client ID missing) -->
+    <div id="setupAlertCard" class="hidden rounded-2xl bg-violet-950/40 border border-violet-500/40 p-4 flex items-center justify-between gap-3">
+      <div class="text-sm">
+        <p class="font-semibold text-violet-200">Finish Setup First</p>
+        <p class="text-violet-300/80 text-xs mt-0.5">Add your Gemini API Key &amp; Google OAuth Client ID in Settings.</p>
+      </div>
+      <button id="setupAlertOpenBtn" type="button" class="touch-target px-4 rounded-xl bg-obsidian-accent hover:bg-obsidian-accentHover text-white text-sm font-semibold shrink-0">
+        Configure
+      </button>
+    </div>
+
+    <!-- Capture & Mode View -->
+    <section id="captureView" class="flex flex-col gap-5">
+      <!-- Sketch Mode Toggle Card -->
+      <div class="rounded-2xl bg-obsidian-card border border-obsidian-border p-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="pr-2">
+            <div class="flex items-center gap-2">
+              <span id="modeTitle" class="font-semibold text-sm text-white">Pause to tidy sketches</span>
+              <span id="modeBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">Interactive</span>
+            </div>
+            <p id="modeSubtitle" class="text-xs text-obsidian-muted mt-1 leading-relaxed">
+              Review and drag sketch crop boxes before uploading to Drive.
+            </p>
+          </div>
+          <button id="modeToggleBtn" type="button" role="switch" aria-checked="true" aria-label="Toggle pause to tidy sketches" class="touch-target flex items-center justify-end shrink-0">
+            <span id="modeToggleTrack" class="w-14 h-8 rounded-full bg-obsidian-accent p-1 transition-colors duration-200 flex items-center">
+              <span id="modeToggleThumb" class="w-6 h-6 rounded-full bg-white shadow transform translate-x-6 transition-transform duration-200"></span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Capture Actions -->
+      <div class="rounded-2xl bg-obsidian-card border border-obsidian-border p-5 flex flex-col gap-3.5 shadow-lg">
+        <div class="text-center pb-1">
+          <p class="text-sm font-medium text-obsidian-text">Capture Handwritten Page</p>
+          <p class="text-xs text-obsidian-muted mt-0.5">Text &rarr; Markdown &bull; Diagrams &rarr; Mermaid &bull; Sketches &rarr; PNG</p>
+        </div>
+
+        <!-- Hidden File Inputs -->
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        <input id="libraryInput" type="file" accept="image/*" class="hidden" />
+
+        <!-- Take Photo Button -->
+        <button id="takePhotoBtn" type="button" class="touch-target w-full py-4 px-5 rounded-2xl bg-obsidian-accent hover:bg-obsidian-accentHover active:scale-[0.99] transition text-white font-semibold text-base shadow-lg shadow-violet-950/50 flex items-center justify-center gap-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>Take Photo</span>
+        </button>
+
+        <!-- Choose from Library Button -->
+        <button id="chooseLibraryBtn" type="button" class="touch-target w-full py-3.5 px-5 rounded-2xl bg-obsidian-elevated hover:bg-obsidian-border/80 border border-obsidian-border active:scale-[0.99] transition text-obsidian-text font-medium text-sm flex items-center justify-center gap-2.5">
+          <svg class="w-5 h-5 text-obsidian-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>Choose from Library</span>
+        </button>
+
+        <!-- Active Target Summary -->
+        <div class="pt-2 border-t border-obsidian-border/80 flex items-center justify-between text-[11px] text-obsidian-muted">
+          <span class="truncate">Vault: <strong id="summaryVaultName" class="text-obsidian-text font-medium">Mike's Vault</strong></span>
+          <span class="truncate ml-2">Model: <strong id="summaryModelName" class="text-obsidian-text font-medium">gemini-3.8-flash</strong></span>
+        </div>
+      </div>
+
+      <!-- Privacy Guarantee Footer -->
+      <div class="rounded-xl bg-obsidian-card/50 border border-obsidian-border/60 px-4 py-3 flex items-center gap-3 text-xs text-obsidian-muted">
+        <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        </svg>
+        <p class="leading-snug">Zero backend. Images stay in RAM only and wipe immediately after upload.</p>
+      </div>
+    </section>
+
+    <!-- Processing Stepper View -->
+    <section id="processingView" class="hidden rounded-2xl bg-obsidian-card border border-obsidian-border p-5 flex flex-col gap-4 shadow-lg">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-white">Processing Note</h2>
+        <button id="cancelProcessingBtn" type="button" class="touch-target px-3 text-xs font-medium text-obsidian-muted hover:text-white">
+          Reset
+        </button>
+      </div>
+
+      <ol class="flex flex-col gap-3.5" id="stepperList">
+        <!-- Step 1 -->
+        <li id="step-1" class="flex items-center gap-3.5">
+          <div class="step-icon w-8 h-8 rounded-full bg-obsidian-elevated border border-obsidian-border flex items-center justify-center text-xs font-bold shrink-0">1</div>
+          <div class="flex-1 min-w-0">
+            <p class="step-title text-sm font-medium text-obsidian-muted">Prepare Photo</p>
+            <p class="step-detail text-xs text-obsidian-muted/70 truncate">Orient &amp; downscale to &le;2048px JPEG</p>
+          </div>
+        </li>
+        <!-- Step 2 -->
+        <li id="step-2" class="flex items-center gap-3.5">
+          <div class="step-icon w-8 h-8 rounded-full bg-obsidian-elevated border border-obsidian-border flex items-center justify-center text-xs font-bold shrink-0">2</div>
+          <div class="flex-1 min-w-0">
+            <p class="step-title text-sm font-medium text-obsidian-muted">Transcribe with Gemini</p>
+            <p class="step-detail text-xs text-obsidian-muted/70 truncate">Extract Markdown, Mermaid &amp; sketch boxes</p>
+          </div>
+        </li>
+        <!-- Step 3 -->
+        <li id="step-3" class="flex items-center gap-3.5">
+          <div class="step-icon w-8 h-8 rounded-full bg-obsidian-elevated border border-obsidian-border flex items-center justify-center text-xs font-bold shrink-0">3</div>
+          <div class="flex-1 min-w-0">
+            <p class="step-title text-sm font-medium text-obsidian-muted">Crop Sketches</p>
+            <p class="step-detail text-xs text-obsidian-muted/70 truncate">Extract high-res PNG attachments</p>
+          </div>
+        </li>
+        <!-- Step 4 -->
+        <li id="step-4" class="flex items-center gap-3.5">
+          <div class="step-icon w-8 h-8 rounded-full bg-obsidian-elevated border border-obsidian-border flex items-center justify-center text-xs font-bold shrink-0">4</div>
+          <div class="flex-1 min-w-0">
+            <p class="step-title text-sm font-medium text-obsidian-muted">Upload to Drive</p>
+            <p class="step-detail text-xs text-obsidian-muted/70 truncate">Save PNGs &amp; Markdown to Obsidian folders</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Interactive Touch Crop Editor View -->
+    <section id="cropEditorView" class="hidden flex flex-col gap-4">
+      <div class="rounded-2xl bg-obsidian-card border border-obsidian-border p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">Tidy Sketch Crops</h2>
+            <p class="text-xs text-obsidian-muted">Drag box to move &bull; Drag corners/edges to resize</p>
+          </div>
+          <button id="addSketchBoxBtn" type="button" class="touch-target px-3.5 rounded-xl bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-xs font-semibold text-violet-300 flex items-center gap-1.5 shrink-0">
+            <span>+ Add Sketch Box</span>
+          </button>
+        </div>
+
+        <!-- Interactive Image Stage -->
+        <div class="relative w-full bg-black/80 rounded-xl overflow-hidden border border-obsidian-border flex items-center justify-center">
+          <div id="cropStage" class="relative inline-block max-w-full">
+            <img id="cropPreviewImg" alt="Captured note preview" class="block max-h-[54vh] w-auto max-w-full pointer-events-none select-none" />
+            <div id="cropOverlaysLayer" class="absolute inset-0"></div>
+          </div>
+        </div>
+
+        <!-- Detected Boxes List -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs text-obsidian-muted px-1">
+            <span>Detected Sketches (<span id="sketchCountLabel">0</span>)</span>
+            <span>Auto +2% padding applied</span>
+          </div>
+          <div id="sketchListContainer" class="flex flex-col gap-2"></div>
+        </div>
+
+        <!-- Editor Action Buttons -->
+        <div class="pt-2 flex flex-col gap-2.5">
+          <button id="confirmCropUploadBtn" type="button" class="touch-target w-full py-3.5 px-5 rounded-2xl bg-obsidian-accent hover:bg-obsidian-accentHover active:scale-[0.99] transition text-white font-semibold text-base shadow-lg shadow-violet-950/50 flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Confirm &amp; Upload to Vault</span>
+          </button>
+          <button id="cancelCropEditorBtn" type="button" class="touch-target w-full py-2.5 px-4 rounded-xl bg-transparent hover:bg-obsidian-elevated text-obsidian-muted hover:text-white text-xs font-medium">
+            Discard Note &amp; Start Over
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error / Recovery View -->
+    <section id="errorView" class="hidden rounded-2xl bg-red-950/35 border border-red-500/50 p-5 flex flex-col gap-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-center shrink-0 mt-0.5">
+          <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h2 id="errorHeading" class="text-base font-bold text-red-200">Processing Failed</h2>
+          <p id="errorMessage" class="text-sm text-red-200/90 mt-1 break-words leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- Drive Recovery Actions (shown when transcribed data exists in RAM) -->
+      <div id="recoveryActionsGroup" class="hidden flex flex-col gap-2.5 pt-1">
+        <button id="retryDriveUploadBtn" type="button" class="touch-target w-full py-3.5 px-4 rounded-xl bg-obsidian-accent hover:bg-obsidian-accentHover text-white font-semibold text-sm flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Retry Drive Upload</span>
+        </button>
+        <button id="downloadLocallyBtn" type="button" class="touch-target w-full py-3.5 px-4 rounded-xl bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-obsidian-text font-semibold text-sm flex items-center justify-center gap-2">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download Locally (.md + PNGs)</span>
+        </button>
+      </div>
+
+      <button id="errorResetBtn" type="button" class="touch-target w-full py-3 px-4 rounded-xl bg-obsidian-card hover:bg-obsidian-elevated border border-obsidian-border text-obsidian-muted hover:text-white text-sm font-medium">
+        Reset &amp; Clear Memory
+      </button>
+    </section>
+
+    <!-- Success Result Card -->
+    <section id="successView" class="hidden rounded-2xl bg-obsidian-card border border-emerald-500/40 p-5 flex flex-col gap-4 shadow-lg">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Synced to Obsidian Vault</span>
+          <h2 id="resultNoteTitle" class="text-lg font-bold text-white leading-snug mt-0.5">Note Title</h2>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-obsidian-bg border border-obsidian-border p-3.5 flex flex-col gap-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-obsidian-muted">Markdown File</span>
+          <code id="resultFilename" class="text-violet-300 font-mono truncate max-w-[220px]">2026-11-30-1509-note.md</code>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-obsidian-muted">Mermaid Diagrams</span>
+          <span id="resultMermaidCount" class="font-semibold text-white">0</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-obsidian-muted">Cropped Images Uploaded</span>
+          <span id="resultSketchCount" class="font-semibold text-white">0</span>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-obsidian-muted text-center">
+        Photo and note contents have been wiped from browser RAM.
+      </p>
+
+      <button id="snapNextNoteBtn" type="button" class="touch-target w-full py-4 px-5 rounded-2xl bg-obsidian-accent hover:bg-obsidian-accentHover active:scale-[0.99] transition text-white font-semibold text-base shadow-lg shadow-violet-950/50 flex items-center justify-center gap-2.5">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Snap Next Note</span>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- Crop Thumbnail Preview Modal -->
+  <div id="cropPreviewModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-obsidian-card border border-obsidian-border rounded-2xl max-w-md w-full p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 id="cropPreviewModalTitle" class="text-sm font-semibold text-white">Sketch Preview</h3>
+        <button id="closeCropPreviewModalBtn" type="button" class="touch-target -mr-2 flex items-center justify-center text-obsidian-muted hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="bg-white rounded-xl p-2 flex items-center justify-center max-h-[60vh] overflow-auto">
+        <img id="cropPreviewModalImg" alt="Cropped sketch preview" class="max-w-full max-h-[55vh] object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Settings Drawer -->
+  <div id="settingsBackdrop" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs transition-opacity"></div>
+  <aside id="settingsDrawer" aria-hidden="true" class="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-obsidian-bg border-l border-obsidian-border transform translate-x-full transition-transform duration-300 ease-out flex flex-col safe-top safe-bottom">
+    <!-- Drawer Header -->
+    <div class="px-4 h-16 border-b border-obsidian-border flex items-center justify-between shrink-0">
+      <h2 class="text-lg font-bold text-white">Settings</h2>
+      <button id="closeSettingsBtn" type="button" aria-label="Close Settings" class="touch-target -mr-2 flex items-center justify-center text-obsidian-muted hover:text-white">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Drawer Scrollable Body -->
+    <div class="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-5">
+      <!-- 1. Gemini API Key -->
+      <div class="flex flex-col gap-1.5">
+        <label for="geminiApiKeyInput" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">1. Gemini API Key</label>
+        <div class="relative flex items-center">
+          <input id="geminiApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy..." class="touch-target w-full rounded-xl bg-obsidian-card border border-obsidian-border focus:border-obsidian-accent focus:outline-none pl-3.5 pr-12 text-sm text-white placeholder-obsidian-muted/50" />
+          <button id="toggleApiKeyVisBtn" type="button" aria-label="Show or hide API key" class="touch-target absolute right-0 px-3 flex items-center justify-center text-obsidian-muted hover:text-white">
+            <svg id="eyeIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Gemini Model Selector -->
+      <div class="flex flex-col gap-1.5">
+        <label for="geminiModelSelect" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">2. Gemini Model</label>
+        <select id="geminiModelSelect" class="touch-target w-full rounded-xl bg-obsidian-card border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white">
+          <option value="gemini-3.8-flash">gemini-3.8-flash (Default)</option>
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          <option value="__custom__">Custom model ID...</option>
+        </select>
+        <input id="geminiCustomModelInput" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. gemini-3.8-pro" class="hidden touch-target w-full rounded-xl bg-obsidian-card border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white placeholder-obsidian-muted/50 mt-1" />
+      </div>
+
+      <!-- 3. Google OAuth Web Client ID -->
+      <div class="flex flex-col gap-1.5">
+        <label for="googleClientIdInput" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">3. Google OAuth Web Client ID</label>
+        <input id="googleClientIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" class="touch-target w-full rounded-xl bg-obsidian-card border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white placeholder-obsidian-muted/50" />
+      </div>
+
+      <!-- 4. Markdown Folder Name & Optional ID -->
+      <div class="rounded-2xl bg-obsidian-card/70 border border-obsidian-border p-3.5 flex flex-col gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label for="vaultFolderNameInput" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">4. Markdown Folder Name</label>
+          <input id="vaultFolderNameInput" type="text" placeholder="Mike's Vault" class="touch-target w-full rounded-xl bg-obsidian-bg border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="vaultFolderIdInput" class="text-[11px] font-medium text-obsidian-muted">Manual Folder ID Override (optional)</label>
+          <input id="vaultFolderIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="Auto-located if blank" class="touch-target w-full rounded-xl bg-obsidian-bg border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-xs font-mono text-white placeholder-obsidian-muted/50" />
+        </div>
+      </div>
+
+      <!-- 5. Images Folder Name & Optional ID -->
+      <div class="rounded-2xl bg-obsidian-card/70 border border-obsidian-border p-3.5 flex flex-col gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label for="attachmentsFolderNameInput" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">5. Images Folder Name</label>
+          <input id="attachmentsFolderNameInput" type="text" placeholder="Attached files" class="touch-target w-full rounded-xl bg-obsidian-bg border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="attachmentsFolderIdInput" class="text-[11px] font-medium text-obsidian-muted">Manual Folder ID Override (optional)</label>
+          <input id="attachmentsFolderIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="Auto-located if blank" class="touch-target w-full rounded-xl bg-obsidian-bg border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-xs font-mono text-white placeholder-obsidian-muted/50" />
+        </div>
+      </div>
+
+      <!-- Test & Locate Drive Folders -->
+      <div class="flex flex-col gap-2.5">
+        <button id="testLocateFoldersBtn" type="button" class="touch-target w-full py-3.5 px-4 rounded-xl bg-obsidian-accent hover:bg-obsidian-accentHover active:scale-[0.99] transition text-white font-semibold text-sm flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <span>Test &amp; Locate Drive Folders</span>
+        </button>
+
+        <!-- Test Status Output -->
+        <div id="folderTestResult" class="hidden rounded-xl bg-obsidian-card border border-obsidian-border p-3 text-xs flex flex-col gap-2"></div>
+      </div>
+
+      <!-- Clear All Saved Settings -->
+      <div class="pt-3 border-t border-obsidian-border">
+        <button id="clearAllSettingsBtn" type="button" class="touch-target w-full py-3 px-4 rounded-xl bg-red-950/40 hover:bg-red-950/70 border border-red-800/50 text-red-300 text-xs font-semibold">
+          Clear All Saved Settings
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. PERSISTENT SETTINGS (ONLY ALLOWED KEYS IN localStorage)
+      // =========================================================================
+      const STORAGE_KEYS = {
+        geminiApiKey: 'geminiApiKey',
+        googleClientId: 'googleClientId',
+        geminiModel: 'geminiModel',
+        vaultFolderName: 'vaultFolderName',
+        vaultFolderId: 'vaultFolderId',
+        attachmentsFolderName: 'attachmentsFolderName',
+        attachmentsFolderId: 'attachmentsFolderId',
+        pauseOnSketches: 'pauseOnSketches'
+      };
+
+      const PRESET_MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+
+      function loadSettings() {
+        const rawPause = localStorage.getItem(STORAGE_KEYS.pauseOnSketches);
+        return {
+          geminiApiKey: localStorage.getItem(STORAGE_KEYS.geminiApiKey) || '',
+          googleClientId: localStorage.getItem(STORAGE_KEYS.googleClientId) || '',
+          geminiModel: localStorage.getItem(STORAGE_KEYS.geminiModel) || 'gemini-3.8-flash',
+          vaultFolderName: localStorage.getItem(STORAGE_KEYS.vaultFolderName) || "Mike's Vault",
+          vaultFolderId: localStorage.getItem(STORAGE_KEYS.vaultFolderId) || '',
+          attachmentsFolderName: localStorage.getItem(STORAGE_KEYS.attachmentsFolderName) || 'Attached files',
+          attachmentsFolderId: localStorage.getItem(STORAGE_KEYS.attachmentsFolderId) || '',
+          pauseOnSketches: rawPause === null ? true : rawPause === 'true'
+        };
+      }
+
+      function saveSetting(key, value) {
+        if (value === '' || value === null || value === undefined) {
+          localStorage.removeItem(key);
+        } else {
+          localStorage.setItem(key, String(value));
+        }
+      }
+
+      function clearAllSettings() {
+        Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+      }
+
+      // =========================================================================
+      // 2. IN-MEMORY STATE (NEVER STORED IN localStorage OR sessionStorage)
+      // =========================================================================
+      const authState = {
+        accessToken: null,
+        expiresAt: 0,
+        tokenClient: null,
+        clientIdBound: null
+      };
+
+      const noteState = {
+        orientedCanvas: null,   // HTMLCanvasElement at oriented resolution (<=2048px)
+        previewDataUrl: null,   // Data URL for Crop Editor display
+        title: '',
+        tags: ['handwritten'],
+        markdownBody: '',
+        sketches: [],           // [{ id, index, label, box_2d: [ymin, xmin, ymax, xmax], color }]
+        nextSketchIndex: 0,
+        preparedCrops: [],      // [{ index, filename, blob }]
+        finalMarkdown: '',
+        mdFilename: '',
+        mermaidCount: 0
+      };
+
+      function wipeNoteMemory() {
+        if (noteState.orientedCanvas) {
+          noteState.orientedCanvas.width = 0;
+          noteState.orientedCanvas.height = 0;
+          noteState.orientedCanvas = null;
+        }
+        noteState.previewDataUrl = null;
+        noteState.title = '';
+        noteState.tags = ['handwritten'];
+        noteState.markdownBody = '';
+        noteState.sketches = [];
+        noteState.nextSketchIndex = 0;
+        noteState.preparedCrops = [];
+        noteState.finalMarkdown = '';
+        noteState.mdFilename = '';
+        noteState.mermaidCount = 0;
+
+        const previewImg = document.getElementById('cropPreviewImg');
+        if (previewImg) previewImg.removeAttribute('src');
+        const modalImg = document.getElementById('cropPreviewModalImg');
+        if (modalImg) modalImg.removeAttribute('src');
+        document.getElementById('cameraInput').value = '';
+        document.getElementById('libraryInput').value = '';
+      }
+
+      // =========================================================================
+      // 3. DOM REFERENCES
+      // =========================================================================
+      const els = {
+        fileProtocolBanner: document.getElementById('fileProtocolBanner'),
+        dismissFileBannerBtn: document.getElementById('dismissFileBannerBtn'),
+        driveAuthBadge: document.getElementById('driveAuthBadge'),
+        driveStatusDot: document.getElementById('driveStatusDot'),
+        driveStatusText: document.getElementById('driveStatusText'),
+        openSettingsBtn: document.getElementById('openSettingsBtn'),
+        setupAlertCard: document.getElementById('setupAlertCard'),
+        setupAlertOpenBtn: document.getElementById('setupAlertOpenBtn'),
+
+        captureView: document.getElementById('captureView'),
+        modeTitle: document.getElementById('modeTitle'),
+        modeBadge: document.getElementById('modeBadge'),
+        modeSubtitle: document.getElementById('modeSubtitle'),
+        modeToggleBtn: document.getElementById('modeToggleBtn'),
+        modeToggleTrack: document.getElementById('modeToggleTrack'),
+        modeToggleThumb: document.getElementById('modeToggleThumb'),
+        cameraInput: document.getElementById('cameraInput'),
+        libraryInput: document.getElementById('libraryInput'),
+        takePhotoBtn: document.getElementById('takePhotoBtn'),
+        chooseLibraryBtn: document.getElementById('chooseLibraryBtn'),
+        summaryVaultName: document.getElementById('summaryVaultName'),
+        summaryModelName: document.getElementById('summaryModelName'),
+
+        processingView: document.getElementById('processingView'),
+        cancelProcessingBtn: document.getElementById('cancelProcessingBtn'),
+
+        cropEditorView: document.getElementById('cropEditorView'),
+        addSketchBoxBtn: document.getElementById('addSketchBoxBtn'),
+        cropStage: document.getElementById('cropStage'),
+        cropPreviewImg: document.getElementById('cropPreviewImg'),
+        cropOverlaysLayer: document.getElementById('cropOverlaysLayer'),
+        sketchCountLabel: document.getElementById('sketchCountLabel'),
+        sketchListContainer: document.getElementById('sketchListContainer'),
+        confirmCropUploadBtn: document.getElementById('confirmCropUploadBtn'),
+        cancelCropEditorBtn: document.getElementById('cancelCropEditorBtn'),
+
+        errorView: document.getElementById('errorView'),
+        errorHeading: document.getElementById('errorHeading'),
+        errorMessage: document.getElementById('errorMessage'),
+        recoveryActionsGroup: document.getElementById('recoveryActionsGroup'),
+        retryDriveUploadBtn: document.getElementById('retryDriveUploadBtn'),
+        downloadLocallyBtn: document.getElementById('downloadLocallyBtn'),
+        errorResetBtn: document.getElementById('errorResetBtn'),
+
+        successView: document.getElementById('successView'),
+        resultNoteTitle: document.getElementById('resultNoteTitle'),
+        resultFilename: document.getElementById('resultFilename'),
+        resultMermaidCount: document.getElementById('resultMermaidCount'),
+        resultSketchCount: document.getElementById('resultSketchCount'),
+        snapNextNoteBtn: document.getElementById('snapNextNoteBtn'),
+
+        cropPreviewModal: document.getElementById('cropPreviewModal'),
+        cropPreviewModalTitle: document.getElementById('cropPreviewModalTitle'),
+        cropPreviewModalImg: document.getElementById('cropPreviewModalImg'),
+        closeCropPreviewModalBtn: document.getElementById('closeCropPreviewModalBtn'),
+
+        settingsBackdrop: document.getElementById('settingsBackdrop'),
+        settingsDrawer: document.getElementById('settingsDrawer'),
+        closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+        geminiApiKeyInput: document.getElementById('geminiApiKeyInput'),
+        toggleApiKeyVisBtn: document.getElementById('toggleApiKeyVisBtn'),
+        geminiModelSelect: document.getElementById('geminiModelSelect'),
+        geminiCustomModelInput: document.getElementById('geminiCustomModelInput'),
+        googleClientIdInput: document.getElementById('googleClientIdInput'),
+        vaultFolderNameInput: document.getElementById('vaultFolderNameInput'),
+        vaultFolderIdInput: document.getElementById('vaultFolderIdInput'),
+        attachmentsFolderNameInput: document.getElementById('attachmentsFolderNameInput'),
+        attachmentsFolderIdInput: document.getElementById('attachmentsFolderIdInput'),
+        testLocateFoldersBtn: document.getElementById('testLocateFoldersBtn'),
+        folderTestResult: document.getElementById('folderTestResult'),
+        clearAllSettingsBtn: document.getElementById('clearAllSettingsBtn')
+      };
+
+      // =========================================================================
+      // 4. UI VIEW & STEPPER CONTROLLERS
+      // =========================================================================
+      function showView(viewName) {
+        els.captureView.classList.add('hidden');
+        els.processingView.classList.add('hidden');
+        els.cropEditorView.classList.add('hidden');
+        els.errorView.classList.add('hidden');
+        els.successView.classList.add('hidden');
+
+        if (viewName === 'capture') els.captureView.classList.remove('hidden');
+        if (viewName === 'processing') els.processingView.classList.remove('hidden');
+        if (viewName === 'cropEditor') els.cropEditorView.classList.remove('hidden');
+        if (viewName === 'error') els.errorView.classList.remove('hidden');
+        if (viewName === 'success') els.successView.classList.remove('hidden');
+      }
+
+      function setStepperState(activeStep, status = 'active', detailOverride = null) {
+        for (let i = 1; i <= 4; i++) {
+          const li = document.getElementById(`step-${i}`);
+          const icon = li.querySelector('.step-icon');
+          const title = li.querySelector('.step-title');
+          const detail = li.querySelector('.step-detail');
+
+          icon.className = 'step-icon w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors';
+          title.className = 'step-title text-sm font-medium transition-colors';
+
+          if (i < activeStep || (i === activeStep && status === 'done')) {
+            icon.classList.add('bg-emerald-500/20', 'border', 'border-emerald-500/60', 'text-emerald-300');
+            icon.innerHTML = '&#10003;';
+            title.classList.add('text-emerald-300');
+          } else if (i === activeStep && status === 'active') {
+            icon.classList.add('bg-obsidian-accent', 'text-white', 'ring-4', 'ring-violet-500/25');
+            icon.textContent = String(i);
+            title.classList.add('text-white');
+            if (detailOverride) detail.textContent = detailOverride;
+          } else if (i === activeStep && status === 'error') {
+            icon.classList.add('bg-red-500/20', 'border', 'border-red-500', 'text-red-300');
+            icon.textContent = '!';
+            title.classList.add('text-red-300');
+            if (detailOverride) detail.textContent = detailOverride;
+          } else {
+            icon.classList.add('bg-obsidian-elevated', 'border', 'border-obsidian-border', 'text-obsidian-muted');
+            icon.textContent = String(i);
+            title.classList.add('text-obsidian-muted');
+          }
+        }
+      }
+
+      function resetStepperDescriptions() {
+        document.querySelector('#step-1 .step-detail').textContent = 'Orient & downscale to ≤2048px JPEG';
+        document.querySelector('#step-2 .step-detail').textContent = 'Extract Markdown, Mermaid & sketch boxes';
+        document.querySelector('#step-3 .step-detail').textContent = 'Extract high-res PNG attachments';
+        document.querySelector('#step-4 .step-detail').textContent = 'Save PNGs & Markdown to Obsidian folders';
+      }
+
+      function syncUIWithSettings() {
+        const s = loadSettings();
+
+        // Mode toggle
+        els.modeToggleBtn.setAttribute('aria-checked', String(s.pauseOnSketches));
+        if (s.pauseOnSketches) {
+          els.modeTitle.textContent = 'Pause to tidy sketches';
+          els.modeBadge.textContent = 'Interactive';
+          els.modeBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30';
+          els.modeSubtitle.textContent = 'Review and drag sketch crop boxes before uploading to Drive.';
+          els.modeToggleTrack.classList.remove('bg-obsidian-elevated');
+          els.modeToggleTrack.classList.add('bg-obsidian-accent');
+          els.modeToggleThumb.classList.add('translate-x-6');
+        } else {
+          els.modeTitle.textContent = 'Strict 1-tap auto-upload';
+          els.modeBadge.textContent = 'Hands-free';
+          els.modeBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+          els.modeSubtitle.textContent = 'Auto-crop detected sketches and upload immediately to Drive.';
+          els.modeToggleTrack.classList.remove('bg-obsidian-accent');
+          els.modeToggleTrack.classList.add('bg-obsidian-elevated');
+          els.modeToggleThumb.classList.remove('translate-x-6');
+        }
+
+        // Capture card footer summary
+        els.summaryVaultName.textContent = s.vaultFolderName || "Mike's Vault";
+        els.summaryModelName.textContent = s.geminiModel || 'gemini-3.8-flash';
+
+        // Setup alert card
+        const missingSetup = !s.geminiApiKey.trim() || !s.googleClientId.trim();
+        els.setupAlertCard.classList.toggle('hidden', !missingSetup);
+
+        // Populate settings inputs
+        els.geminiApiKeyInput.value = s.geminiApiKey;
+        els.googleClientIdInput.value = s.googleClientId;
+        els.vaultFolderNameInput.value = s.vaultFolderName;
+        els.vaultFolderIdInput.value = s.vaultFolderId;
+        els.attachmentsFolderNameInput.value = s.attachmentsFolderName;
+        els.attachmentsFolderIdInput.value = s.attachmentsFolderId;
+
+        if (PRESET_MODELS.includes(s.geminiModel)) {
+          els.geminiModelSelect.value = s.geminiModel;
+          els.geminiCustomModelInput.classList.add('hidden');
+          els.geminiCustomModelInput.value = '';
+        } else {
+          els.geminiModelSelect.value = '__custom__';
+          els.geminiCustomModelInput.classList.remove('hidden');
+          els.geminiCustomModelInput.value = s.geminiModel;
+        }
+
+        updateDriveBadge();
+      }
+
+      function updateDriveBadge() {
+        const s = loadSettings();
+        const now = Date.now();
+        const hasValidToken = authState.accessToken && (authState.expiresAt - now > 60_000);
+
+        if (!s.googleClientId.trim()) {
+          els.driveStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-400 shrink-0';
+          els.driveStatusText.textContent = 'No Client ID';
+        } else if (hasValidToken) {
+          els.driveStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+          els.driveStatusText.textContent = 'Drive Ready';
+        } else {
+          els.driveStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+          els.driveStatusText.textContent = 'Connect Drive';
+        }
+      }
+
+      // =========================================================================
+      // 5. SETTINGS DRAWER LOGIC
+      // =========================================================================
+      function openSettings() {
+        syncUIWithSettings();
+        els.settingsBackdrop.classList.remove('hidden');
+        els.settingsDrawer.classList.remove('translate-x-full');
+        els.settingsDrawer.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeSettings() {
+        els.settingsDrawer.classList.add('translate-x-full');
+        els.settingsDrawer.setAttribute('aria-hidden', 'true');
+        els.settingsBackdrop.classList.add('hidden');
+        syncUIWithSettings();
+      }
+
+      // =========================================================================
+      // 6. GOOGLE IDENTITY SERVICES & GOOGLE DRIVE API
+      // =========================================================================
+      function ensureGoogleToken(interactive = true) {
+        return new Promise((resolve, reject) => {
+          const s = loadSettings();
+          const clientId = s.googleClientId.trim();
+          if (!clientId) {
+            reject(new Error('Google OAuth Web Client ID is missing. Configure it in Settings.'));
+            return;
+          }
+
+          if (authState.accessToken && (authState.expiresAt - Date.now() > 60_000)) {
+            resolve(authState.accessToken);
+            return;
+          }
+
+          if (!window.google || !google.accounts || !google.accounts.oauth2) {
+            reject(new Error('Google Identity Services script not loaded yet. Check your internet connection and try again.'));
+            return;
+          }
+
+          try {
+            if (!authState.tokenClient || authState.clientIdBound !== clientId) {
+              authState.tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: clientId,
+                scope: 'https://www.googleapis.com/auth/drive',
+                callback: () => {}
+              });
+              authState.clientIdBound = clientId;
+            }
+
+            authState.tokenClient.callback = (resp) => {
+              if (resp && resp.error) {
+                const detail = resp.error_description || resp.error;
+                reject(new Error(`Google OAuth failed (${detail}). Verify your Authorized JavaScript Origin matches ${window.location.origin}.`));
+                return;
+              }
+              if (!resp || !resp.access_token) {
+                reject(new Error('Google OAuth did not return an access token.'));
+                return;
+              }
+              const expiresInSec = Number(resp.expires_in) || 3599;
+              authState.accessToken = resp.access_token;
+              authState.expiresAt = Date.now() + expiresInSec * 1000;
+              updateDriveBadge();
+              resolve(authState.accessToken);
+            };
+
+            authState.tokenClient.error_callback = (err) => {
+              const msg = (err && (err.message || err.type)) || 'Popup closed or blocked by browser';
+              reject(new Error(`Google Sign-In interrupted: ${msg}.`));
+            };
+
+            authState.tokenClient.requestAccessToken({
+              prompt: interactive ? '' : 'none'
+            });
+          } catch (err) {
+            reject(new Error(`OAuth initialization error: ${err.message}`));
+          }
+        });
+      }
+
+      function escapeDriveQueryValue(str) {
+        return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      }
+
+      async function findDriveFolderByName(folderName, token) {
+        const escaped = escapeDriveQueryValue(folderName.trim());
+        const q = `mimeType='application/vnd.google-apps.folder' and name='${escaped}' and trashed=false`;
+        const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=5&spaces=drive`;
+
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          const apiMsg = errBody?.error?.message || res.statusText;
+          if (res.status === 401) {
+            authState.accessToken = null;
+            authState.expiresAt = 0;
+            updateDriveBadge();
+          }
+          throw new Error(`Drive search failed (${res.status}): ${apiMsg}`);
+        }
+
+        const data = await res.json();
+        if (!data.files || data.files.length === 0) {
+          throw new Error(`Folder "${folderName}" not found in Google Drive. Create it in Drive or enter its Folder ID manually.`);
+        }
+        return data.files[0].id;
+      }
+
+      async function verifyDriveFolderId(folderId, label, token) {
+        const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId.trim())}?fields=id,name,mimeType,trashed`;
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          const apiMsg = errBody?.error?.message || res.statusText;
+          throw new Error(`${label} ID "${folderId}" invalid (${res.status}): ${apiMsg}`);
+        }
+        const meta = await res.json();
+        if (meta.trashed) {
+          throw new Error(`${label} "${meta.name}" is in the Trash.`);
+        }
+        if (meta.mimeType !== 'application/vnd.google-apps.folder') {
+          throw new Error(`${label} ID "${folderId}" is not a folder.`);
+        }
+        return meta.id;
+      }
+
+      async function resolveTargetFolders(token) {
+        const s = loadSettings();
+        let vaultId = s.vaultFolderId.trim();
+        let attachId = s.attachmentsFolderId.trim();
+
+        if (vaultId) {
+          vaultId = await verifyDriveFolderId(vaultId, 'Markdown Folder', token);
+        } else {
+          if (!s.vaultFolderName.trim()) {
+            throw new Error('Markdown Folder Name is empty in Settings.');
+          }
+          vaultId = await findDriveFolderByName(s.vaultFolderName, token);
+          saveSetting(STORAGE_KEYS.vaultFolderId, vaultId);
+          els.vaultFolderIdInput.value = vaultId;
+        }
+
+        if (attachId) {
+          attachId = await verifyDriveFolderId(attachId, 'Images Folder', token);
+        } else {
+          if (!s.attachmentsFolderName.trim()) {
+            throw new Error('Images Folder Name is empty in Settings.');
+          }
+          attachId = await findDriveFolderByName(s.attachmentsFolderName, token);
+          saveSetting(STORAGE_KEYS.attachmentsFolderId, attachId);
+          els.attachmentsFolderIdInput.value = attachId;
+        }
+
+        return { vaultId, attachId };
+      }
+
+      async function uploadMultipartToDrive({ filename, mimeType, parentId, contentBlob, token }) {
+        const boundary = 'ink2vault_' + Math.random().toString(36).slice(2) + Date.now();
+        const metadata = {
+          name: filename,
+          parents: [parentId]
+        };
+
+        const headerPart =
+          `--${boundary}\r\n` +
+          `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+          `${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\n` +
+          `Content-Type: ${mimeType}\r\n\r\n`;
+
+        const footerPart = `\r\n--${boundary}--`;
+
+        const multipartBody = new Blob([headerPart, contentBlob, footerPart], {
+          type: `multipart/related; boundary=${boundary}`
+        });
+
+        const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': `multipart/related; boundary=${boundary}`
+          },
+          body: multipartBody
+        });
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          const apiMsg = errBody?.error?.message || res.statusText;
+          if (res.status === 401) {
+            authState.accessToken = null;
+            authState.expiresAt = 0;
+            updateDriveBadge();
+          }
+          throw new Error(`Drive upload failed for "${filename}" (${res.status}): ${apiMsg}`);
+        }
+
+        return res.json();
+      }
+
+      // =========================================================================
+      // 7. IMAGE ORIENTATION, DOWNSCALING & CROPPING
+      // =========================================================================
+      async function loadOrientedScaledCanvas(file, maxSide = 2048) {
+        let source = null;
+        let width = 0;
+        let height = 0;
+        let isBitmap = false;
+
+        if (typeof createImageBitmap === 'function') {
+          try {
+            source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+            width = source.width;
+            height = source.height;
+            isBitmap = true;
+          } catch (_) {
+            source = null;
+          }
+        }
+
+        if (!source) {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Failed to read selected image file.'));
+            reader.readAsDataURL(file);
+          });
+          source = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Selected file could not be decoded as an image.'));
+            img.src = dataUrl;
+          });
+          width = source.naturalWidth || source.width;
+          height = source.naturalHeight || source.height;
+        }
+
+        if (!width || !height) {
+          throw new Error('Image dimensions are invalid (0px).');
+        }
+
+        const longest = Math.max(width, height);
+        const scale = longest > maxSide ? maxSide / longest : 1;
+        const targetW = Math.max(1, Math.round(width * scale));
+        const targetH = Math.max(1, Math.round(height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d', { alpha: false });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(source, 0, 0, targetW, targetH);
+
+        if (isBitmap && typeof source.close === 'function') {
+          source.close();
+        }
+
+        const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        const base64Jpeg = jpegDataUrl.split(',')[1];
+
+        return { canvas, jpegDataUrl, base64Jpeg };
+      }
+
+      function cropBoxToPngBlob(canvas, box2d, padFraction = 0.02) {
+        return new Promise((resolve, reject) => {
+          const w = canvas.width;
+          const h = canvas.height;
+          let [ymin, xmin, ymax, xmax] = box2d.map(Number);
+
+          // Ensure proper ordering & clamping in normalized 0..1000
+          if (ymin > ymax) [ymin, ymax] = [ymax, ymin];
+          if (xmin > xmax) [xmin, xmax] = [xmax, xmin];
+
+          const padNorm = padFraction * 1000;
+          ymin = Math.max(0, ymin - padNorm);
+          xmin = Math.max(0, xmin - padNorm);
+          ymax = Math.min(1000, ymax + padNorm);
+          xmax = Math.min(1000, xmax + padNorm);
+
+          const pxX = Math.max(0, Math.floor((xmin / 1000) * w));
+          const pxY = Math.max(0, Math.floor((ymin / 1000) * h));
+          const pxRight = Math.min(w, Math.ceil((xmax / 1000) * w));
+          const pxBottom = Math.min(h, Math.ceil((ymax / 1000) * h));
+
+          const cropW = Math.max(4, pxRight - pxX);
+          const cropH = Math.max(4, pxBottom - pxY);
+
+          const cropCanvas = document.createElement('canvas');
+          cropCanvas.width = cropW;
+          cropCanvas.height = cropH;
+          const ctx = cropCanvas.getContext('2d');
+          ctx.drawImage(canvas, pxX, pxY, cropW, cropH, 0, 0, cropW, cropH);
+
+          cropCanvas.toBlob((blob) => {
+            cropCanvas.width = 0;
+            cropCanvas.height = 0;
+            if (!blob) {
+              reject(new Error('Failed to encode cropped sketch as PNG.'));
+              return;
+            }
+            resolve(blob);
+          }, 'image/png');
+        });
+      }
+
+      // =========================================================================
+      // 8. GEMINI VISION REST API (STATELESS inlineData + STRICT responseSchema)
+      // =========================================================================
+      async function callGeminiVision(base64Jpeg) {
+        const s = loadSettings();
+        const apiKey = s.geminiApiKey.trim();
+        const model = s.geminiModel.trim() || 'gemini-3.8-flash';
+
+        if (!apiKey) {
+          throw new Error('Gemini API Key is missing. Add it in Settings before capturing.');
+        }
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const systemPrompt = [
+          'You transcribe handwritten notes into clean, well-structured Obsidian Markdown.',
+          'Rules:',
+          '1. title: Provide a concise 3-6 word descriptive title for the note.',
+          '2. tags: Provide 2-5 lowercase single-word or hyphenated Obsidian tags (no # prefix). Always include "handwritten".',
+          '3. markdown_body: Transcribe all handwritten text accurately into structured Markdown (headings, bullet lists, checkboxes, bolding, math).',
+          '   - Convert clear flowcharts, block diagrams, sequence diagrams, state machines, and trees directly into valid fenced ```mermaid code blocks.',
+          '   - For complex, freehand, artistic, or ambiguous sketches that cannot be cleanly represented in Mermaid, insert an exact placeholder token {{SKETCH_0}}, {{SKETCH_1}}, etc. on its own line at the exact spot where the sketch appears in the note, and add a matching entry in the sketches array.',
+          '4. sketches: For each {{SKETCH_i}} token, provide index (integer i), label (short 2-4 word slug-friendly description), and box_2d as [ymin, xmin, ymax, xmax] integers normalized to 0-1000.',
+          '5. If the image is blank, blurry, or unreadable, still return valid JSON with title "Unreadable Handwritten Note", tags ["handwritten"], a clear explanation in markdown_body, and an empty sketches array [].'
+        ].join('\n');
+
+        const payload = {
+          systemInstruction: {
+            parts: [{ text: systemPrompt }]
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: 'image/jpeg',
+                    data: base64Jpeg
+                  }
+                },
+                {
+                  text: 'Transcribe this handwritten page into structured Markdown, Mermaid diagrams, and sketch bounding boxes.'
+                }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                title: {
+                  type: 'STRING',
+                  description: 'Concise 3-6 word title for the note.'
+                },
+                tags: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                  description: '2-5 lowercase single-word or hyphenated Obsidian tags, always including "handwritten".'
+                },
+                markdown_body: {
+                  type: 'STRING',
+                  description: 'Full structured Markdown transcription with fenced mermaid blocks and {{SKETCH_0}} tokens.'
+                },
+                sketches: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      index: { type: 'INTEGER' },
+                      label: { type: 'STRING' },
+                      box_2d: {
+                        type: 'ARRAY',
+                        items: { type: 'INTEGER' },
+                        description: '[ymin, xmin, ymax, xmax] normalized to 0-1000'
+                      }
+                    },
+                    required: ['index', 'label', 'box_2d']
+                  }
+                }
+              },
+              required: ['title', 'tags', 'markdown_body', 'sketches']
+            }
+          }
+        };
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          const errJson = await response.json().catch(() => ({}));
+          const msg = errJson?.error?.message || response.statusText;
+          if (response.status === 400 || response.status === 403) {
+            throw new Error(`Gemini API rejected request (${response.status}): ${msg}. Check your API Key and model name.`);
+          }
+          if (response.status === 404) {
+            throw new Error(`Gemini model "${model}" not found (404). Select another model in Settings.`);
+          }
+          throw new Error(`Gemini API error (${response.status}): ${msg}`);
+        }
+
+        const data = await response.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          const finishReason = data?.candidates?.[0]?.finishReason || 'unknown';
+          throw new Error(`Gemini returned empty content (finishReason: ${finishReason}).`);
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (e) {
+          throw new Error(`Gemini returned malformed JSON: ${e.message}`);
+        }
+
+        return parsed;
+      }
+
+      // =========================================================================
+      // 9. OBSIDIAN MARKDOWN & FILENAME FORMATTING
+      // =========================================================================
+      function getLocalTimestampParts(date = new Date()) {
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const yyyy = date.getFullYear();
+        const mm = pad2(date.getMonth() + 1);
+        const dd = pad2(date.getDate());
+        const hh = pad2(date.getHours());
+        const min = pad2(date.getMinutes());
+        const ss = pad2(date.getSeconds());
+        return {
+          filePrefix: `${yyyy}-${mm}-${dd}-${hh}${min}`,
+          dateStr: `${yyyy}-${mm}-${dd}`,
+          createdStr: `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`
+        };
+      }
+
+      function slugifyTitle(title) {
+        const clean = String(title || 'untitled-note')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 50)
+          .replace(/-+$/g, '');
+        return clean || 'untitled-note';
+      }
+
+      function sanitizeTag(tag) {
+        return String(tag || '')
+          .toLowerCase()
+          .replace(/^#+/, '')
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+
+      function buildObsidianMarkdownAndArtifacts(cropsWithBlobs) {
+        const ts = getLocalTimestampParts(new Date());
+        const slug = slugifyTitle(noteState.title);
+        const mdFilename = `${ts.filePrefix}-${slug}.md`;
+
+        // Map sketch.index -> pngFilename
+        const indexToFilename = new Map();
+        const namedCrops = cropsWithBlobs.map((item, seqIdx) => {
+          const pngFilename = `${ts.filePrefix}-${slug}-sketch-${seqIdx}.png`;
+          indexToFilename.set(item.index, pngFilename);
+          return {
+            index: item.index,
+            filename: pngFilename,
+            blob: item.blob
+          };
+        });
+
+        // Replace every {{SKETCH_i}} token in markdown_body
+        let body = String(noteState.markdownBody || '');
+        body = body.replace(/\{\{SKETCH_(\d+)\}\}/g, (_, idxStr) => {
+          const idx = Number(idxStr);
+          if (indexToFilename.has(idx)) {
+            return `![[${indexToFilename.get(idx)}]]`;
+          }
+          return '';
+        });
+
+        // Clean up any triple+ blank lines caused by deleted sketch placeholders
+        body = body.replace(/\n{3,}/g, '\n\n').trim();
+
+        // Count fenced mermaid blocks
+        const mermaidMatches = body.match(/```mermaid\b/gi);
+        const mermaidCount = mermaidMatches ? mermaidMatches.length : 0;
+
+        // Build deduplicated YAML tags list always including handwritten
+        const tagSet = new Set(['handwritten']);
+        if (Array.isArray(noteState.tags)) {
+          noteState.tags.forEach((t) => {
+            const st = sanitizeTag(t);
+            if (st) tagSet.add(st);
+          });
+        }
+        const tagsYaml = Array.from(tagSet)
+          .map((t) => `  - ${t}`)
+          .join('\n');
+
+        const escapedTitle = String(noteState.title || 'Handwritten Note').replace(/"/g, '\\"');
+        const frontmatter = [
+          '---',
+          `title: "${escapedTitle}"`,
+          `date: ${ts.dateStr}`,
+          `created: ${ts.createdStr}`,
+          `source: handwritten-note`,
+          'tags:',
+          tagsYaml,
+          '---',
+          ''
+        ].join('\n');
+
+        const finalMarkdown = `${frontmatter}\n${body}\n`;
+
+        noteState.preparedCrops = namedCrops;
+        noteState.finalMarkdown = finalMarkdown;
+        noteState.mdFilename = mdFilename;
+        noteState.mermaidCount = mermaidCount;
+      }
+
+      // =========================================================================
+      // 10. INTERACTIVE TOUCH CROP EDITOR
+      // =========================================================================
+      const BOX_COLORS = ['#a855f7', '#06b6d4', '#f59e0b', '#10b981', '#ec4899', '#3b82f6'];
+
+      function openCropEditor() {
+        els.cropPreviewImg.src = noteState.previewDataUrl;
+        renderCropEditor();
+        showView('cropEditor');
+      }
+
+      function renderCropEditor() {
+        els.cropOverlaysLayer.innerHTML = '';
+        els.sketchListContainer.innerHTML = '';
+        els.sketchCountLabel.textContent = String(noteState.sketches.length);
+
+        noteState.sketches.forEach((sketch, idx) => {
+          const color = BOX_COLORS[idx % BOX_COLORS.length];
+          sketch.color = color;
+          const [ymin, xmin, ymax, xmax] = sketch.box_2d;
+
+          // 1. Overlay Rectangle
+          const boxEl = document.createElement('div');
+          boxEl.className = 'crop-box';
+          boxEl.style.top = `${ymin / 10}%`;
+          boxEl.style.left = `${xmin / 10}%`;
+          boxEl.style.height = `${Math.max(2, (ymax - ymin) / 10)}%`;
+          boxEl.style.width = `${Math.max(2, (xmax - xmin) / 10)}%`;
+          boxEl.style.border = `2.5px solid ${color}`;
+          boxEl.style.backgroundColor = `${color}24`;
+          boxEl.style.cursor = 'move';
+
+          // Badge label
+          const badge = document.createElement('span');
+          badge.className = 'absolute -top-6 left-0 px-1.5 py-0.5 rounded text-[10px] font-bold text-white shadow pointer-events-none whitespace-nowrap';
+          badge.style.backgroundColor = color;
+          badge.textContent = `#${idx + 1} ${sketch.label}`;
+          boxEl.appendChild(badge);
+
+          // Move drag on box interior
+          attachBoxPointerDrag(boxEl, sketch, 'move');
+
+          // 8 Resize Handles (4 corners + 4 midpoints)
+          const handles = [
+            { mode: 'nw', top: '0%', left: '0%', cursor: 'nwse-resize' },
+            { mode: 'n',  top: '0%', left: '50%', cursor: 'ns-resize' },
+            { mode: 'ne', top: '0%', left: '100%', cursor: 'nesw-resize' },
+            { mode: 'e',  top: '50%', left: '100%', cursor: 'ew-resize' },
+            { mode: 'se', top: '100%', left: '100%', cursor: 'nwse-resize' },
+            { mode: 's',  top: '100%', left: '50%', cursor: 'ns-resize' },
+            { mode: 'sw', top: '100%', left: '0%', cursor: 'nesw-resize' },
+            { mode: 'w',  top: '50%', left: '0%', cursor: 'ew-resize' }
+          ];
+
+          handles.forEach((h) => {
+            const handleEl = document.createElement('div');
+            handleEl.className = 'crop-handle';
+            handleEl.style.top = h.top;
+            handleEl.style.left = h.left;
+            handleEl.style.cursor = h.cursor;
+
+            const dot = document.createElement('div');
+            dot.className = 'crop-handle-dot';
+            dot.style.backgroundColor = color;
+            handleEl.appendChild(dot);
+
+            attachBoxPointerDrag(handleEl, sketch, h.mode);
+            boxEl.appendChild(handleEl);
+          });
+
+          els.cropOverlaysLayer.appendChild(boxEl);
+
+          // 2. List Item Row below Image
+          const row = document.createElement('div');
+          row.className = 'rounded-xl bg-obsidian-bg border border-obsidian-border px-3 py-2 flex items-center justify-between gap-2';
+
+          const leftInfo = document.createElement('div');
+          leftInfo.className = 'flex items-center gap-2.5 min-w-0';
+          const swatch = document.createElement('span');
+          swatch.className = 'w-3 h-3 rounded-full shrink-0';
+          swatch.style.backgroundColor = color;
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'text-xs font-medium text-white truncate';
+          labelSpan.textContent = `#${idx + 1} ${sketch.label}`;
+          leftInfo.appendChild(swatch);
+          leftInfo.appendChild(labelSpan);
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1.5 shrink-0';
+
+          const previewBtn = document.createElement('button');
+          previewBtn.type = 'button';
+          previewBtn.className = 'touch-target px-3 rounded-lg bg-obsidian-card hover:bg-obsidian-elevated border border-obsidian-border text-xs font-medium text-obsidian-text';
+          previewBtn.textContent = 'Preview';
+          previewBtn.addEventListener('click', async () => {
+            try {
+              const blob = await cropBoxToPngBlob(noteState.orientedCanvas, sketch.box_2d, 0.02);
+              const url = URL.createObjectURL(blob);
+              els.cropPreviewModalTitle.textContent = `Preview: #${idx + 1} ${sketch.label}`;
+              els.cropPreviewModalImg.onload = () => URL.revokeObjectURL(url);
+              els.cropPreviewModalImg.src = url;
+              els.cropPreviewModal.classList.remove('hidden');
+            } catch (err) {
+              alert(err.message);
+            }
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.ariaLabel = `Delete sketch ${idx + 1}`;
+          delBtn.className = 'touch-target px-2.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 text-red-300 text-xs font-semibold';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => {
+            // Remove {{SKETCH_i}} token from markdownBody
+            const tokenRegex = new RegExp(`\\{\\{SKETCH_${sketch.index}\\}\\}`, 'g');
+            noteState.markdownBody = noteState.markdownBody.replace(tokenRegex, '');
+            noteState.sketches = noteState.sketches.filter((s) => s.id !== sketch.id);
+            renderCropEditor();
+          });
+
+          actions.appendChild(previewBtn);
+          actions.appendChild(delBtn);
+
+          row.appendChild(leftInfo);
+          row.appendChild(actions);
+          els.sketchListContainer.appendChild(row);
+        });
+      }
+
+      function attachBoxPointerDrag(targetEl, sketch, mode) {
+        targetEl.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          targetEl.setPointerCapture(e.pointerId);
+
+          const stageRect = els.cropOverlaysLayer.getBoundingClientRect();
+          if (!stageRect.width || !stageRect.height) return;
+
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const [origYmin, origXmin, origYmax, origXmax] = [...sketch.box_2d];
+          const minSize = 40; // minimum 4% width/height in 0..1000 space
+
+          const onPointerMove = (moveEvt) => {
+            moveEvt.preventDefault();
+            const dxNorm = ((moveEvt.clientX - startX) / stageRect.width) * 1000;
+            const dyNorm = ((moveEvt.clientY - startY) / stageRect.height) * 1000;
+
+            let ymin = origYmin;
+            let xmin = origXmin;
+            let ymax = origYmax;
+            let xmax = origXmax;
+
+            if (mode === 'move') {
+              const boxW = origXmax - origXmin;
+              const boxH = origYmax - origYmin;
+              xmin = Math.max(0, Math.min(1000 - boxW, origXmin + dxNorm));
+              ymin = Math.max(0, Math.min(1000 - boxH, origYmin + dyNorm));
+              xmax = xmin + boxW;
+              ymax = ymin + boxH;
+            } else {
+              if (mode.includes('n')) {
+                ymin = Math.max(0, Math.min(origYmax - minSize, origYmin + dyNorm));
+              }
+              if (mode.includes('s')) {
+                ymax = Math.min(1000, Math.max(origYmin + minSize, origYmax + dyNorm));
+              }
+              if (mode.includes('w')) {
+                xmin = Math.max(0, Math.min(origXmax - minSize, origXmin + dxNorm));
+              }
+              if (mode.includes('e')) {
+                xmax = Math.min(1000, Math.max(origXmin + minSize, origXmax + dxNorm));
+              }
+            }
+
+            sketch.box_2d = [
+              Math.round(ymin),
+              Math.round(xmin),
+              Math.round(ymax),
+              Math.round(xmax)
+            ];
+
+            // Live update box position without full DOM rebuild during active drag
+            const boxEl = mode === 'move' ? targetEl : targetEl.parentElement;
+            if (boxEl) {
+              boxEl.style.top = `${sketch.box_2d[0] / 10}%`;
+              boxEl.style.left = `${sketch.box_2d[1] / 10}%`;
+              boxEl.style.height = `${(sketch.box_2d[2] - sketch.box_2d[0]) / 10}%`;
+              boxEl.style.width = `${(sketch.box_2d[3] - sketch.box_2d[1]) / 10}%`;
+            }
+          };
+
+          const onPointerUp = () => {
+            targetEl.removeEventListener('pointermove', onPointerMove);
+            targetEl.removeEventListener('pointerup', onPointerUp);
+            targetEl.removeEventListener('pointercancel', onPointerUp);
+          };
+
+          targetEl.addEventListener('pointermove', onPointerMove);
+          targetEl.addEventListener('pointerup', onPointerUp);
+          targetEl.addEventListener('pointercancel', onPointerUp);
+        });
+      }
+
+      function addManualSketchBox() {
+        const idx = noteState.nextSketchIndex++;
+        const newSketch = {
+          id: `sketch_${idx}_${Date.now()}`,
+          index: idx,
+          label: `manual-sketch-${idx + 1}`,
+          box_2d: [300, 250, 700, 750]
+        };
+        noteState.sketches.push(newSketch);
+        noteState.markdownBody = `${noteState.markdownBody.trim()}\n\n{{SKETCH_${idx}}}`;
+        renderCropEditor();
+      }
+
+      // =========================================================================
+      // 11. PIPELINE EXECUTION (CAPTURE -> GEMINI -> CROP -> DRIVE UPLOAD)
+      // =========================================================================
+      async function handleSelectedFile(file) {
+        if (!file) return;
+
+        const s = loadSettings();
+        if (!s.geminiApiKey.trim()) {
+          showError('Gemini API Key Missing', 'Open Settings and enter your Gemini API Key first.', false);
+          return;
+        }
+        if (!s.googleClientId.trim()) {
+          showError('Google Client ID Missing', 'Open Settings and enter your Google OAuth Web Client ID first.', false);
+          return;
+        }
+
+        wipeNoteMemory();
+        resetStepperDescriptions();
+        showView('processing');
+
+        // Pre-warm or acquire Google OAuth token while user gesture context is fresh
+        // (If already cached and valid, returns immediately; otherwise prompts cleanly)
+        let tokenPromise = null;
+        try {
+          if (!authState.accessToken || (authState.expiresAt - Date.now() <= 60_000)) {
+            tokenPromise = ensureGoogleToken(true);
+          }
+        } catch (_) {
+          // Will be retried at upload stage
+        }
+
+        let currentStep = 1;
+        try {
+          // Step 1: Prepare Photo
+          setStepperState(1, 'active', 'Orienting & downscaling photo...');
+          const { canvas, jpegDataUrl, base64Jpeg } = await loadOrientedScaledCanvas(file, 2048);
+          noteState.orientedCanvas = canvas;
+          noteState.previewDataUrl = jpegDataUrl;
+          setStepperState(1, 'done');
+
+          // Step 2: Transcribe with Gemini
+          currentStep = 2;
+          setStepperState(2, 'active', `Sending to ${s.geminiModel}...`);
+          const result = await callGeminiVision(base64Jpeg);
+
+          noteState.title = result.title || 'Handwritten Note';
+          noteState.tags = Array.isArray(result.tags) ? result.tags : ['handwritten'];
+          noteState.markdownBody = result.markdown_body || '';
+
+          const rawSketches = Array.isArray(result.sketches) ? result.sketches : [];
+          let maxIdx = -1;
+          noteState.sketches = rawSketches
+            .filter((sk) => Array.isArray(sk.box_2d) && sk.box_2d.length === 4)
+            .map((sk, i) => {
+              const idx = Number.isInteger(sk.index) ? sk.index : i;
+              if (idx > maxIdx) maxIdx = idx;
+              return {
+                id: `sketch_${idx}_${i}`,
+                index: idx,
+                label: sk.label || `sketch-${idx + 1}`,
+                box_2d: sk.box_2d.map((v) => Math.max(0, Math.min(1000, Number(v) || 0)))
+              };
+            });
+          noteState.nextSketchIndex = maxIdx + 1;
+          setStepperState(2, 'done');
+
+          if (tokenPromise) {
+            await tokenPromise.catch(() => null);
+          }
+
+          // Branch: Interactive Tidy-Up vs Auto-Crop & Upload
+          const latestSettings = loadSettings();
+          if (noteState.sketches.length > 0 && latestSettings.pauseOnSketches) {
+            setStepperState(3, 'active', 'Waiting for crop review...');
+            openCropEditor();
+            return;
+          }
+
+          await finalizeCropsAndUpload();
+        } catch (err) {
+          setStepperState(currentStep, 'error', err.message);
+          const hasRecoverableData = Boolean(noteState.markdownBody);
+          showError('Note Processing Error', err.message, hasRecoverableData);
+        }
+      }
+
+      async function finalizeCropsAndUpload() {
+        showView('processing');
+        setStepperState(1, 'done');
+        setStepperState(2, 'done');
+
+        let step = 3;
+        try {
+          // Step 3: Crop Sketches
+          setStepperState(3, 'active', `Cropping ${noteState.sketches.length} sketch(es)...`);
+          const cropsWithBlobs = [];
+          for (const sk of noteState.sketches) {
+            const blob = await cropBoxToPngBlob(noteState.orientedCanvas, sk.box_2d, 0.02);
+            cropsWithBlobs.push({
+              index: sk.index,
+              blob
+            });
+          }
+          buildObsidianMarkdownAndArtifacts(cropsWithBlobs);
+          setStepperState(3, 'done');
+
+          // Step 4: Upload to Drive
+          step = 4;
+          await executeDriveUpload();
+        } catch (err) {
+          setStepperState(step, 'error', err.message);
+          const hasRecoverableData = Boolean(noteState.finalMarkdown || noteState.markdownBody);
+          showError(
+            step === 4 ? 'Google Drive Upload Failed' : 'Sketch Cropping Failed',
+            err.message,
+            hasRecoverableData
+          );
+        }
+      }
+
+      async function executeDriveUpload() {
+        showView('processing');
+        setStepperState(1, 'done');
+        setStepperState(2, 'done');
+        setStepperState(3, 'done');
+        setStepperState(4, 'active', 'Authenticating with Google Drive...');
+
+        try {
+          const token = await ensureGoogleToken(true);
+          setStepperState(4, 'active', 'Locating Obsidian vault folders...');
+          const { vaultId, attachId } = await resolveTargetFolders(token);
+
+          // 1. Upload all cropped PNGs first
+          for (let i = 0; i < noteState.preparedCrops.length; i++) {
+            const crop = noteState.preparedCrops[i];
+            setStepperState(4, 'active', `Uploading image ${i + 1}/${noteState.preparedCrops.length}...`);
+            await uploadMultipartToDrive({
+              filename: crop.filename,
+              mimeType: 'image/png',
+              parentId: attachId,
+              contentBlob: crop.blob,
+              token
+            });
+          }
+
+          // 2. Upload the Markdown file next
+          setStepperState(4, 'active', `Uploading ${noteState.mdFilename}...`);
+          const mdBlob = new Blob([noteState.finalMarkdown], { type: 'text/markdown;charset=utf-8' });
+          await uploadMultipartToDrive({
+            filename: noteState.mdFilename,
+            mimeType: 'text/markdown',
+            parentId: vaultId,
+            contentBlob: mdBlob,
+            token
+          });
+
+          setStepperState(4, 'done');
+
+          // Capture summary metrics before wiping RAM
+          const summaryTitle = noteState.title;
+          const summaryFilename = noteState.mdFilename;
+          const summaryMermaid = noteState.mermaidCount;
+          const summarySketches = noteState.preparedCrops.length;
+
+          // Wipe sensitive note & image data immediately after upload
+          wipeNoteMemory();
+
+          els.resultNoteTitle.textContent = summaryTitle;
+          els.resultFilename.textContent = summaryFilename;
+          els.resultMermaidCount.textContent = String(summaryMermaid);
+          els.resultSketchCount.textContent = String(summarySketches);
+          showView('success');
+        } catch (err) {
+          setStepperState(4, 'error', err.message);
+          showError('Google Drive Upload Failed', err.message, true);
+        }
+      }
+
+      function showError(heading, message, enableRecovery) {
+        els.errorHeading.textContent = heading;
+        els.errorMessage.textContent = message;
+        els.recoveryActionsGroup.classList.toggle('hidden', !enableRecovery);
+        showView('error');
+      }
+
+      function triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      async function downloadLocallyFallback() {
+        try {
+          if (!noteState.finalMarkdown && noteState.markdownBody) {
+            const cropsWithBlobs = [];
+            for (const sk of noteState.sketches) {
+              if (noteState.orientedCanvas) {
+                const blob = await cropBoxToPngBlob(noteState.orientedCanvas, sk.box_2d, 0.02);
+                cropsWithBlobs.push({ index: sk.index, blob });
+              }
+            }
+            buildObsidianMarkdownAndArtifacts(cropsWithBlobs);
+          }
+
+          if (noteState.finalMarkdown) {
+            const mdBlob = new Blob([noteState.finalMarkdown], { type: 'text/markdown;charset=utf-8' });
+            triggerBlobDownload(mdBlob, noteState.mdFilename || 'handwritten-note.md');
+          }
+
+          noteState.preparedCrops.forEach((crop, idx) => {
+            setTimeout(() => {
+              triggerBlobDownload(crop.blob, crop.filename);
+            }, (idx + 1) * 350);
+          });
+        } catch (err) {
+          alert(`Local download failed: ${err.message}`);
+        }
+      }
+
+      // =========================================================================
+      // 12. EVENT LISTENERS & INITIALIZATION
+      // =========================================================================
+      function bindEvents() {
+        // File protocol check
+        if (window.location.protocol === 'file:') {
+          els.fileProtocolBanner.classList.remove('hidden');
+        }
+        els.dismissFileBannerBtn.addEventListener('click', () => {
+          els.fileProtocolBanner.classList.add('hidden');
+        });
+
+        // Header Drive Auth Badge
+        els.driveAuthBadge.addEventListener('click', async () => {
+          const s = loadSettings();
+          if (!s.googleClientId.trim()) {
+            openSettings();
+            return;
+          }
+          try {
+            els.driveStatusText.textContent = 'Connecting...';
+            await ensureGoogleToken(true);
+            updateDriveBadge();
+          } catch (err) {
+            updateDriveBadge();
+            alert(err.message);
+          }
+        });
+
+        // Settings Drawer Open / Close
+        els.openSettingsBtn.addEventListener('click', openSettings);
+        els.setupAlertOpenBtn.addEventListener('click', openSettings);
+        els.closeSettingsBtn.addEventListener('click', closeSettings);
+        els.settingsBackdrop.addEventListener('click', closeSettings);
+
+        // Settings Inputs Auto-Save
+        els.geminiApiKeyInput.addEventListener('input', (e) => {
+          saveSetting(STORAGE_KEYS.geminiApiKey, e.target.value.trim());
+        });
+
+        els.toggleApiKeyVisBtn.addEventListener('click', () => {
+          const isPass = els.geminiApiKeyInput.type === 'password';
+          els.geminiApiKeyInput.type = isPass ? 'text' : 'password';
+        });
+
+        els.geminiModelSelect.addEventListener('change', (e) => {
+          if (e.target.value === '__custom__') {
+            els.geminiCustomModelInput.classList.remove('hidden');
+            els.geminiCustomModelInput.focus();
+          } else {
+            els.geminiCustomModelInput.classList.add('hidden');
+            saveSetting(STORAGE_KEYS.geminiModel, e.target.value);
+          }
+        });
+
+        els.geminiCustomModelInput.addEventListener('input', (e) => {
+          const val = e.target.value.trim();
+          if (val) saveSetting(STORAGE_KEYS.geminiModel, val);
+        });
+
+        els.googleClientIdInput.addEventListener('input', (e) => {
+          saveSetting(STORAGE_KEYS.googleClientId, e.target.value.trim());
+          authState.accessToken = null;
+          authState.expiresAt = 0;
+          updateDriveBadge();
+        });
+
+        els.vaultFolderNameInput.addEventListener('input', (e) => {
+          saveSetting(STORAGE_KEYS.vaultFolderName, e.target.value);
+        });
+
+        els.vaultFolderIdInput.addEventListener('input', (e) => {
+          saveSetting(STORAGE_KEYS.vaultFolderId, e.target.value.trim());
+        });
+
+        els.attachmentsFolderNameInput.addEventListener('input', (e) => {
+          saveSetting(STORAGE_KEYS.attachmentsFolderName, e.target.value);
+        });
+
+        els.attachmentsFolderIdInput.addEventListener('input', (e) => {
+          saveSetting(STORAGE_KEYS.attachmentsFolderId, e.target.value.trim());
+        });
+
+        // Test & Locate Drive Folders Button
+        els.testLocateFoldersBtn.addEventListener('click', async () => {
+          els.folderTestResult.classList.remove('hidden');
+          els.folderTestResult.innerHTML = `<p class="text-obsidian-muted">Signing in to Google Drive and locating folders...</p>`;
+          els.testLocateFoldersBtn.disabled = true;
+
+          try {
+            const token = await ensureGoogleToken(true);
+            const s = loadSettings();
+            const lines = [];
+
+            // Vault folder check
+            let vaultId = s.vaultFolderId.trim();
+            if (vaultId) {
+              vaultId = await verifyDriveFolderId(vaultId, 'Markdown Folder', token);
+              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Markdown Folder verified (ID: <code class="font-mono text-[11px]">${vaultId}</code>)</span></div>`);
+            } else {
+              vaultId = await findDriveFolderByName(s.vaultFolderName, token);
+              saveSetting(STORAGE_KEYS.vaultFolderId, vaultId);
+              els.vaultFolderIdInput.value = vaultId;
+              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Located "${s.vaultFolderName}" &rarr; <code class="font-mono text-[11px]">${vaultId}</code></span></div>`);
+            }
+
+            // Attachments folder check
+            let attachId = s.attachmentsFolderId.trim();
+            if (attachId) {
+              attachId = await verifyDriveFolderId(attachId, 'Images Folder', token);
+              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Images Folder verified (ID: <code class="font-mono text-[11px]">${attachId}</code>)</span></div>`);
+            } else {
+              attachId = await findDriveFolderByName(s.attachmentsFolderName, token);
+              saveSetting(STORAGE_KEYS.attachmentsFolderId, attachId);
+              els.attachmentsFolderIdInput.value = attachId;
+              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Located "${s.attachmentsFolderName}" &rarr; <code class="font-mono text-[11px]">${attachId}</code></span></div>`);
+            }
+
+            els.folderTestResult.innerHTML = lines.join('');
+          } catch (err) {
+            els.folderTestResult.innerHTML = `<div class="flex items-start gap-2 text-red-300"><span>&#10007;</span><span>${err.message}</span></div>`;
+          } finally {
+            els.testLocateFoldersBtn.disabled = false;
+          }
+        });
+
+        // Clear All Saved Settings
+        els.clearAllSettingsBtn.addEventListener('click', () => {
+          if (confirm('Clear all saved API keys, Client IDs, and folder settings from this browser?')) {
+            clearAllSettings();
+            authState.accessToken = null;
+            authState.expiresAt = 0;
+            els.folderTestResult.classList.add('hidden');
+            els.folderTestResult.innerHTML = '';
+            syncUIWithSettings();
+          }
+        });
+
+        // Main Screen Mode Switch
+        els.modeToggleBtn.addEventListener('click', () => {
+          const s = loadSettings();
+          saveSetting(STORAGE_KEYS.pauseOnSketches, !s.pauseOnSketches);
+          syncUIWithSettings();
+        });
+
+        // Capture Buttons & File Inputs
+        els.takePhotoBtn.addEventListener('click', () => {
+          els.cameraInput.click();
+        });
+        els.chooseLibraryBtn.addEventListener('click', () => {
+          els.libraryInput.click();
+        });
+        els.cameraInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleSelectedFile(e.target.files[0]);
+          }
+        });
+        els.libraryInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleSelectedFile(e.target.files[0]);
+          }
+        });
+
+        // Crop Editor Controls
+        els.addSketchBoxBtn.addEventListener('click', addManualSketchBox);
+        els.confirmCropUploadBtn.addEventListener('click', () => {
+          finalizeCropsAndUpload();
+        });
+        els.cancelCropEditorBtn.addEventListener('click', () => {
+          wipeNoteMemory();
+          showView('capture');
+        });
+
+        // Crop Preview Modal
+        els.closeCropPreviewModalBtn.addEventListener('click', () => {
+          els.cropPreviewModal.classList.add('hidden');
+          els.cropPreviewModalImg.removeAttribute('src');
+        });
+        els.cropPreviewModal.addEventListener('click', (e) => {
+          if (e.target === els.cropPreviewModal) {
+            els.cropPreviewModal.classList.add('hidden');
+            els.cropPreviewModalImg.removeAttribute('src');
+          }
+        });
+
+        // Processing / Error / Success Navigation
+        els.cancelProcessingBtn.addEventListener('click', () => {
+          wipeNoteMemory();
+          showView('capture');
+        });
+
+        els.retryDriveUploadBtn.addEventListener('click', () => {
+          if (noteState.finalMarkdown) {
+            executeDriveUpload();
+          } else {
+            finalizeCropsAndUpload();
+          }
+        });
+
+        els.downloadLocallyBtn.addEventListener('click', downloadLocallyFallback);
+
+        els.errorResetBtn.addEventListener('click', () => {
+          wipeNoteMemory();
+          showView('capture');
+        });
+
+        els.snapNextNoteBtn.addEventListener('click', () => {
+          wipeNoteMemory();
+          showView('capture');
+        });
+      }
+
+      // Initialize App
+      bindEvents();
+      syncUIWithSettings();
+      showView('capture');
+    })();
+  </script>
+</body>
+</html>
