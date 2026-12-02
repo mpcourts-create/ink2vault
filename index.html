@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#111215" />
-  <title>Ink2Vault — Handwritten Notes to Obsidian</title>
+  <title>Ink2Vault — Notes &amp; YouTube to Obsidian</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
@@ -45,7 +45,7 @@
       overscroll-behavior-y: contain;
     }
     .safe-top {
-      padding-top: max(12px, var(--sat));
+      padding-top: max(54px, var(--sat));
     }
     .safe-bottom {
       padding-bottom: max(20px, var(--sab));
@@ -127,7 +127,7 @@
   </div>
 
   <!-- Top Header -->
-  <header id="mainHeader" class="sticky top-0 z-30 bg-obsidian-bg/95 backdrop-blur-md border-b border-obsidian-border safe-top">
+  <header id="mainHeader" class="sticky top-0 z-30 bg-obsidian-bg border-b border-obsidian-border safe-top">
     <div class="max-w-xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-obsidian-accent/20 border border-obsidian-accent/50 flex items-center justify-center shrink-0">
@@ -137,7 +137,7 @@
         </div>
         <div class="truncate">
           <h1 class="text-lg font-bold tracking-tight text-white leading-none">Ink2Vault</h1>
-          <p class="text-[11px] text-obsidian-muted mt-0.5 truncate">Stateless Vision &rarr; Obsidian</p>
+          <p class="text-[11px] text-obsidian-muted mt-0.5 truncate">Stateless Vision &amp; Video &rarr; Obsidian</p>
         </div>
       </div>
 
@@ -173,7 +173,24 @@
       </button>
     </div>
 
-    <!-- Capture & Mode View -->
+    <!-- Top Mode Switcher (Handwritten vs YouTube) -->
+    <nav id="appModeSwitcher" aria-label="Capture Mode" class="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-obsidian-card border border-obsidian-border">
+      <button id="tabHandwrittenBtn" type="button" aria-pressed="true" class="touch-target rounded-xl py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 bg-obsidian-accent text-white shadow">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+        </svg>
+        <span>Handwritten</span>
+      </button>
+      <button id="tabYoutubeBtn" type="button" aria-pressed="false" class="touch-target rounded-xl py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 text-obsidian-muted hover:text-white">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>YouTube</span>
+      </button>
+    </nav>
+
+    <!-- Handwritten Capture View -->
     <section id="captureView" class="flex flex-col gap-5">
       <!-- Sketch Mode Toggle Card -->
       <div class="rounded-2xl bg-obsidian-card border border-obsidian-border p-4">
@@ -239,10 +256,88 @@
       </div>
     </section>
 
+    <!-- YouTube Summarization View -->
+    <section id="youtubeView" class="hidden flex flex-col gap-5">
+      <div class="rounded-2xl bg-obsidian-card border border-obsidian-border p-5 flex flex-col gap-4 shadow-lg">
+        <div class="text-center pb-1">
+          <p class="text-sm font-medium text-obsidian-text">Summarize Engineering YouTube Video</p>
+          <p class="text-xs text-obsidian-muted mt-0.5">SI Units &bull; LaTeX &bull; Mermaid &bull; Clickable Timestamps</p>
+        </div>
+
+        <!-- URL Input + Paste / Clear Controls -->
+        <div class="flex flex-col gap-2">
+          <label for="youtubeUrlInput" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">Public YouTube URL</label>
+          <div class="flex items-stretch gap-2">
+            <div class="relative flex-1 flex items-center min-w-0">
+              <input
+                id="youtubeUrlInput"
+                type="url"
+                inputmode="url"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="https://www.youtube.com/watch?v=..."
+                class="touch-target w-full rounded-xl bg-obsidian-bg border border-obsidian-border focus:border-obsidian-accent focus:outline-none pl-3.5 pr-10 text-sm text-white placeholder-obsidian-muted/50"
+              />
+              <button
+                id="clearYoutubeUrlBtn"
+                type="button"
+                aria-label="Clear URL"
+                class="hidden touch-target absolute right-0 px-2.5 flex items-center justify-center text-obsidian-muted hover:text-white"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <button
+              id="pasteYoutubeUrlBtn"
+              type="button"
+              class="touch-target px-3.5 rounded-xl bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border active:scale-[0.98] transition text-xs font-semibold text-violet-300 flex items-center gap-1.5 shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span>Paste</span>
+            </button>
+          </div>
+
+          <!-- Normalized URL / Validation Feedback -->
+          <div id="youtubeUrlFeedback" class="hidden rounded-xl px-3 py-2 text-xs flex items-center gap-2"></div>
+        </div>
+
+        <!-- Generate & Sync Button -->
+        <button
+          id="summarizeYoutubeBtn"
+          type="button"
+          class="touch-target w-full py-4 px-5 rounded-2xl bg-obsidian-accent hover:bg-obsidian-accentHover active:scale-[0.99] transition text-white font-semibold text-base shadow-lg shadow-violet-950/50 flex items-center justify-center gap-2.5"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Generate &amp; Save to Vault</span>
+        </button>
+
+        <!-- Active Target Summary -->
+        <div class="pt-2 border-t border-obsidian-border/80 flex items-center justify-between text-[11px] text-obsidian-muted">
+          <span class="truncate">Target: <strong id="youtubeSummaryVaultPath" class="text-obsidian-text font-medium">Mike's Vault / YouTube</strong></span>
+          <span class="truncate ml-2">Model: <strong class="text-obsidian-text font-medium">gemini-3.5-flash-lite</strong></span>
+        </div>
+      </div>
+
+      <!-- Direct Client-Side Info Footer -->
+      <div class="rounded-xl bg-obsidian-card/50 border border-obsidian-border/60 px-4 py-3 flex items-center gap-3 text-xs text-obsidian-muted">
+        <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        </svg>
+        <p class="leading-snug">Direct Gemini API &amp; Google Drive upload. Auto-retries on 503 busy spikes.</p>
+      </div>
+    </section>
+
     <!-- Processing Stepper View -->
     <section id="processingView" class="hidden rounded-2xl bg-obsidian-card border border-obsidian-border p-5 flex flex-col gap-4 shadow-lg">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-semibold text-white">Processing Note</h2>
+        <h2 id="processingHeading" class="text-base font-semibold text-white">Processing Note</h2>
         <button id="cancelProcessingBtn" type="button" class="touch-target px-3 text-xs font-medium text-obsidian-muted hover:text-white">
           Reset
         </button>
@@ -343,7 +438,7 @@
         </div>
       </div>
 
-      <!-- Drive Recovery Actions (shown when transcribed data exists in RAM) -->
+      <!-- Drive Recovery Actions (shown when generated data exists in RAM) -->
       <div id="recoveryActionsGroup" class="hidden flex flex-col gap-2.5 pt-1">
         <button id="retryDriveUploadBtn" type="button" class="touch-target w-full py-3.5 px-4 rounded-xl bg-obsidian-accent hover:bg-obsidian-accentHover text-white font-semibold text-sm flex items-center justify-center gap-2">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -355,7 +450,7 @@
           <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
-          <span>Download Locally (.md + PNGs)</span>
+          <span id="downloadLocallyLabel">Download Locally (.md + PNGs)</span>
         </button>
       </div>
 
@@ -372,9 +467,9 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <div>
-          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Synced to Obsidian Vault</span>
-          <h2 id="resultNoteTitle" class="text-lg font-bold text-white leading-snug mt-0.5">Note Title</h2>
+        <div class="min-w-0">
+          <span id="resultSyncedBadge" class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Synced to Obsidian Vault</span>
+          <h2 id="resultNoteTitle" class="text-lg font-bold text-white leading-snug mt-0.5 break-words">Note Title</h2>
         </div>
       </div>
 
@@ -388,21 +483,21 @@
           <span id="resultMermaidCount" class="font-semibold text-white">0</span>
         </div>
         <div class="flex items-center justify-between gap-2">
-          <span class="text-obsidian-muted">Cropped Images Uploaded</span>
+          <span id="resultSecondaryLabel" class="text-obsidian-muted">Cropped Images Uploaded</span>
           <span id="resultSketchCount" class="font-semibold text-white">0</span>
         </div>
       </div>
 
       <p class="text-[11px] text-obsidian-muted text-center">
-        Photo and note contents have been wiped from browser RAM.
+        Note contents have been wiped from browser RAM.
       </p>
 
       <button id="snapNextNoteBtn" type="button" class="touch-target w-full py-4 px-5 rounded-2xl bg-obsidian-accent hover:bg-obsidian-accentHover active:scale-[0.99] transition text-white font-semibold text-base shadow-lg shadow-violet-950/50 flex items-center justify-center gap-2.5">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg id="snapNextIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
-        <span>Snap Next Note</span>
+        <span id="snapNextLabel">Snap Next Note</span>
       </button>
     </section>
 
@@ -454,9 +549,9 @@
         </div>
       </div>
 
-      <!-- 2. Gemini Model Selector -->
+      <!-- 2. Gemini Model Selector (Handwritten Mode) -->
       <div class="flex flex-col gap-1.5">
-        <label for="geminiModelSelect" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">2. Gemini Model</label>
+        <label for="geminiModelSelect" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">2. Handwritten Vision Model</label>
         <select id="geminiModelSelect" class="touch-target w-full rounded-xl bg-obsidian-card border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white">
           <option value="gemini-3.8-flash">gemini-3.8-flash (Default)</option>
           <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
@@ -464,6 +559,7 @@
           <option value="__custom__">Custom model ID...</option>
         </select>
         <input id="geminiCustomModelInput" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. gemini-3.8-pro" class="hidden touch-target w-full rounded-xl bg-obsidian-card border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white placeholder-obsidian-muted/50 mt-1" />
+        <p class="text-[11px] text-obsidian-muted">YouTube mode always uses <code class="text-violet-300">gemini-3.5-flash-lite</code>.</p>
       </div>
 
       <!-- 3. Google OAuth Web Client ID -->
@@ -475,7 +571,7 @@
       <!-- 4. Markdown Folder Name & Optional ID -->
       <div class="rounded-2xl bg-obsidian-card/70 border border-obsidian-border p-3.5 flex flex-col gap-3">
         <div class="flex flex-col gap-1.5">
-          <label for="vaultFolderNameInput" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">4. Markdown Folder Name</label>
+          <label for="vaultFolderNameInput" class="text-xs font-semibold uppercase tracking-wider text-obsidian-muted">4. Vault Root Folder Name</label>
           <input id="vaultFolderNameInput" type="text" placeholder="Mike's Vault" class="touch-target w-full rounded-xl bg-obsidian-bg border border-obsidian-border focus:border-obsidian-accent focus:outline-none px-3.5 text-sm text-white" />
         </div>
         <div class="flex flex-col gap-1">
@@ -533,10 +629,13 @@
         vaultFolderId: 'vaultFolderId',
         attachmentsFolderName: 'attachmentsFolderName',
         attachmentsFolderId: 'attachmentsFolderId',
-        pauseOnSketches: 'pauseOnSketches'
+        pauseOnSketches: 'pauseOnSketches',
+        activeAppMode: 'activeAppMode'
       };
 
       const PRESET_MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+      const YOUTUBE_MODEL = 'gemini-3.5-flash-lite';
+      const YOUTUBE_SUBFOLDER_NAME = 'YouTube';
 
       function loadSettings() {
         const rawPause = localStorage.getItem(STORAGE_KEYS.pauseOnSketches);
@@ -548,7 +647,8 @@
           vaultFolderId: localStorage.getItem(STORAGE_KEYS.vaultFolderId) || '',
           attachmentsFolderName: localStorage.getItem(STORAGE_KEYS.attachmentsFolderName) || 'Attached files',
           attachmentsFolderId: localStorage.getItem(STORAGE_KEYS.attachmentsFolderId) || '',
-          pauseOnSketches: rawPause === null ? true : rawPause === 'true'
+          pauseOnSketches: rawPause === null ? true : rawPause === 'true',
+          activeAppMode: localStorage.getItem(STORAGE_KEYS.activeAppMode) === 'youtube' ? 'youtube' : 'handwritten'
         };
       }
 
@@ -575,9 +675,13 @@
       };
 
       const noteState = {
+        pipelineMode: 'handwritten', // 'handwritten' | 'youtube'
         orientedCanvas: null,   // HTMLCanvasElement at oriented resolution (<=2048px)
         previewDataUrl: null,   // Data URL for Crop Editor display
         title: '',
+        channel: '',
+        youtubeUrl: '',
+        youtubeVideoId: '',
         tags: ['handwritten'],
         markdownBody: '',
         sketches: [],           // [{ id, index, label, box_2d: [ymin, xmin, ymax, xmax], color }]
@@ -585,7 +689,8 @@
         preparedCrops: [],      // [{ index, filename, blob }]
         finalMarkdown: '',
         mdFilename: '',
-        mermaidCount: 0
+        mermaidCount: 0,
+        timestampCount: 0
       };
 
       function wipeNoteMemory() {
@@ -596,6 +701,9 @@
         }
         noteState.previewDataUrl = null;
         noteState.title = '';
+        noteState.channel = '';
+        noteState.youtubeUrl = '';
+        noteState.youtubeVideoId = '';
         noteState.tags = ['handwritten'];
         noteState.markdownBody = '';
         noteState.sketches = [];
@@ -604,6 +712,7 @@
         noteState.finalMarkdown = '';
         noteState.mdFilename = '';
         noteState.mermaidCount = 0;
+        noteState.timestampCount = 0;
 
         const previewImg = document.getElementById('cropPreviewImg');
         if (previewImg) previewImg.removeAttribute('src');
@@ -626,6 +735,10 @@
         setupAlertCard: document.getElementById('setupAlertCard'),
         setupAlertOpenBtn: document.getElementById('setupAlertOpenBtn'),
 
+        appModeSwitcher: document.getElementById('appModeSwitcher'),
+        tabHandwrittenBtn: document.getElementById('tabHandwrittenBtn'),
+        tabYoutubeBtn: document.getElementById('tabYoutubeBtn'),
+
         captureView: document.getElementById('captureView'),
         modeTitle: document.getElementById('modeTitle'),
         modeBadge: document.getElementById('modeBadge'),
@@ -640,7 +753,16 @@
         summaryVaultName: document.getElementById('summaryVaultName'),
         summaryModelName: document.getElementById('summaryModelName'),
 
+        youtubeView: document.getElementById('youtubeView'),
+        youtubeUrlInput: document.getElementById('youtubeUrlInput'),
+        clearYoutubeUrlBtn: document.getElementById('clearYoutubeUrlBtn'),
+        pasteYoutubeUrlBtn: document.getElementById('pasteYoutubeUrlBtn'),
+        youtubeUrlFeedback: document.getElementById('youtubeUrlFeedback'),
+        summarizeYoutubeBtn: document.getElementById('summarizeYoutubeBtn'),
+        youtubeSummaryVaultPath: document.getElementById('youtubeSummaryVaultPath'),
+
         processingView: document.getElementById('processingView'),
+        processingHeading: document.getElementById('processingHeading'),
         cancelProcessingBtn: document.getElementById('cancelProcessingBtn'),
 
         cropEditorView: document.getElementById('cropEditorView'),
@@ -659,14 +781,18 @@
         recoveryActionsGroup: document.getElementById('recoveryActionsGroup'),
         retryDriveUploadBtn: document.getElementById('retryDriveUploadBtn'),
         downloadLocallyBtn: document.getElementById('downloadLocallyBtn'),
+        downloadLocallyLabel: document.getElementById('downloadLocallyLabel'),
         errorResetBtn: document.getElementById('errorResetBtn'),
 
         successView: document.getElementById('successView'),
+        resultSyncedBadge: document.getElementById('resultSyncedBadge'),
         resultNoteTitle: document.getElementById('resultNoteTitle'),
         resultFilename: document.getElementById('resultFilename'),
         resultMermaidCount: document.getElementById('resultMermaidCount'),
+        resultSecondaryLabel: document.getElementById('resultSecondaryLabel'),
         resultSketchCount: document.getElementById('resultSketchCount'),
         snapNextNoteBtn: document.getElementById('snapNextNoteBtn'),
+        snapNextLabel: document.getElementById('snapNextLabel'),
 
         cropPreviewModal: document.getElementById('cropPreviewModal'),
         cropPreviewModalTitle: document.getElementById('cropPreviewModalTitle'),
@@ -691,20 +817,53 @@
       };
 
       // =========================================================================
-      // 4. UI VIEW & STEPPER CONTROLLERS
+      // 4. UI VIEW, MODE & STEPPER CONTROLLERS
       // =========================================================================
+      function showHomeViewForActiveMode() {
+        const s = loadSettings();
+        showView(s.activeAppMode === 'youtube' ? 'youtube' : 'capture');
+      }
+
       function showView(viewName) {
         els.captureView.classList.add('hidden');
+        els.youtubeView.classList.add('hidden');
         els.processingView.classList.add('hidden');
         els.cropEditorView.classList.add('hidden');
         els.errorView.classList.add('hidden');
         els.successView.classList.add('hidden');
 
+        const isHome = viewName === 'capture' || viewName === 'youtube';
+        els.appModeSwitcher.classList.toggle('hidden', !isHome);
+
         if (viewName === 'capture') els.captureView.classList.remove('hidden');
+        if (viewName === 'youtube') els.youtubeView.classList.remove('hidden');
         if (viewName === 'processing') els.processingView.classList.remove('hidden');
         if (viewName === 'cropEditor') els.cropEditorView.classList.remove('hidden');
         if (viewName === 'error') els.errorView.classList.remove('hidden');
         if (viewName === 'success') els.successView.classList.remove('hidden');
+      }
+
+      function setActiveAppMode(mode) {
+        const normalizedMode = mode === 'youtube' ? 'youtube' : 'handwritten';
+        saveSetting(STORAGE_KEYS.activeAppMode, normalizedMode);
+        syncModeTabsUI();
+        showHomeViewForActiveMode();
+      }
+
+      function syncModeTabsUI() {
+        const s = loadSettings();
+        const isYt = s.activeAppMode === 'youtube';
+
+        els.tabHandwrittenBtn.setAttribute('aria-pressed', String(!isYt));
+        els.tabYoutubeBtn.setAttribute('aria-pressed', String(isYt));
+
+        if (isYt) {
+          els.tabYoutubeBtn.className = 'touch-target rounded-xl py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 bg-obsidian-accent text-white shadow';
+          els.tabHandwrittenBtn.className = 'touch-target rounded-xl py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 text-obsidian-muted hover:text-white';
+        } else {
+          els.tabHandwrittenBtn.className = 'touch-target rounded-xl py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 bg-obsidian-accent text-white shadow';
+          els.tabYoutubeBtn.className = 'touch-target rounded-xl py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 text-obsidian-muted hover:text-white';
+        }
       }
 
       function setStepperState(activeStep, status = 'active', detailOverride = null) {
@@ -739,17 +898,35 @@
         }
       }
 
-      function resetStepperDescriptions() {
-        document.querySelector('#step-1 .step-detail').textContent = 'Orient & downscale to ≤2048px JPEG';
-        document.querySelector('#step-2 .step-detail').textContent = 'Extract Markdown, Mermaid & sketch boxes';
-        document.querySelector('#step-3 .step-detail').textContent = 'Extract high-res PNG attachments';
-        document.querySelector('#step-4 .step-detail').textContent = 'Save PNGs & Markdown to Obsidian folders';
+      function configureStepperForMode(mode) {
+        if (mode === 'youtube') {
+          els.processingHeading.textContent = 'Summarizing Video';
+          document.querySelector('#step-1 .step-title').textContent = 'Validate YouTube URL';
+          document.querySelector('#step-1 .step-detail').textContent = 'Normalize link to canonical watch URL';
+          document.querySelector('#step-2 .step-title').textContent = 'Summarize with Gemini';
+          document.querySelector('#step-2 .step-detail').textContent = `Analyze video with ${YOUTUBE_MODEL}`;
+          document.querySelector('#step-3 .step-title').textContent = 'Format Obsidian Note';
+          document.querySelector('#step-3 .step-detail').textContent = 'Build YAML frontmatter, LaTeX, Mermaid & timestamps';
+          document.querySelector('#step-4 .step-title').textContent = 'Upload to Drive';
+          document.querySelector('#step-4 .step-detail').textContent = `Save Markdown to ${YOUTUBE_SUBFOLDER_NAME} subfolder`;
+        } else {
+          els.processingHeading.textContent = 'Processing Note';
+          document.querySelector('#step-1 .step-title').textContent = 'Prepare Photo';
+          document.querySelector('#step-1 .step-detail').textContent = 'Orient & downscale to ≤2048px JPEG';
+          document.querySelector('#step-2 .step-title').textContent = 'Transcribe with Gemini';
+          document.querySelector('#step-2 .step-detail').textContent = 'Extract Markdown, Mermaid & sketch boxes';
+          document.querySelector('#step-3 .step-title').textContent = 'Crop Sketches';
+          document.querySelector('#step-3 .step-detail').textContent = 'Extract high-res PNG attachments';
+          document.querySelector('#step-4 .step-title').textContent = 'Upload to Drive';
+          document.querySelector('#step-4 .step-detail').textContent = 'Save PNGs & Markdown to Obsidian folders';
+        }
       }
 
       function syncUIWithSettings() {
         const s = loadSettings();
+        syncModeTabsUI();
 
-        // Mode toggle
+        // Mode toggle (Handwritten sketch pause)
         els.modeToggleBtn.setAttribute('aria-checked', String(s.pauseOnSketches));
         if (s.pauseOnSketches) {
           els.modeTitle.textContent = 'Pause to tidy sketches';
@@ -769,9 +946,11 @@
           els.modeToggleThumb.classList.remove('translate-x-6');
         }
 
-        // Capture card footer summary
-        els.summaryVaultName.textContent = s.vaultFolderName || "Mike's Vault";
+        // Capture card footer summaries
+        const vaultName = s.vaultFolderName || "Mike's Vault";
+        els.summaryVaultName.textContent = vaultName;
         els.summaryModelName.textContent = s.geminiModel || 'gemini-3.8-flash';
+        els.youtubeSummaryVaultPath.textContent = `${vaultName} / ${YOUTUBE_SUBFOLDER_NAME}`;
 
         // Setup alert card
         const missingSetup = !s.geminiApiKey.trim() || !s.googleClientId.trim();
@@ -899,9 +1078,10 @@
         return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       }
 
-      async function findDriveFolderByName(folderName, token) {
+      async function findDriveFolderByName(folderName, token, parentId = null) {
         const escaped = escapeDriveQueryValue(folderName.trim());
-        const q = `mimeType='application/vnd.google-apps.folder' and name='${escaped}' and trashed=false`;
+        const parentClause = parentId ? ` and '${escapeDriveQueryValue(parentId)}' in parents` : '';
+        const q = `mimeType='application/vnd.google-apps.folder' and name='${escaped}'${parentClause} and trashed=false`;
         const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=5&spaces=drive`;
 
         const res = await fetch(url, {
@@ -921,9 +1101,33 @@
 
         const data = await res.json();
         if (!data.files || data.files.length === 0) {
-          throw new Error(`Folder "${folderName}" not found in Google Drive. Create it in Drive or enter its Folder ID manually.`);
+          return null;
         }
         return data.files[0].id;
+      }
+
+      async function createDriveSubfolder(folderName, parentId, token) {
+        const res = await fetch('https://www.googleapis.com/drive/v3/files?fields=id,name', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            name: folderName,
+            mimeType: 'application/vnd.google-apps.folder',
+            parents: [parentId]
+          })
+        });
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          const apiMsg = errBody?.error?.message || res.statusText;
+          throw new Error(`Failed to create folder "${folderName}" (${res.status}): ${apiMsg}`);
+        }
+
+        const created = await res.json();
+        return created.id;
       }
 
       async function verifyDriveFolderId(folderId, label, token) {
@@ -946,21 +1150,31 @@
         return meta.id;
       }
 
-      async function resolveTargetFolders(token) {
+      async function resolveVaultRootFolder(token) {
         const s = loadSettings();
         let vaultId = s.vaultFolderId.trim();
-        let attachId = s.attachmentsFolderId.trim();
 
         if (vaultId) {
-          vaultId = await verifyDriveFolderId(vaultId, 'Markdown Folder', token);
+          vaultId = await verifyDriveFolderId(vaultId, 'Vault Root Folder', token);
         } else {
           if (!s.vaultFolderName.trim()) {
-            throw new Error('Markdown Folder Name is empty in Settings.');
+            throw new Error('Vault Root Folder Name is empty in Settings.');
           }
           vaultId = await findDriveFolderByName(s.vaultFolderName, token);
+          if (!vaultId) {
+            throw new Error(`Folder "${s.vaultFolderName}" not found in Google Drive. Create it in Drive or enter its Folder ID manually.`);
+          }
           saveSetting(STORAGE_KEYS.vaultFolderId, vaultId);
           els.vaultFolderIdInput.value = vaultId;
         }
+
+        return vaultId;
+      }
+
+      async function resolveTargetFolders(token) {
+        const s = loadSettings();
+        const vaultId = await resolveVaultRootFolder(token);
+        let attachId = s.attachmentsFolderId.trim();
 
         if (attachId) {
           attachId = await verifyDriveFolderId(attachId, 'Images Folder', token);
@@ -969,11 +1183,23 @@
             throw new Error('Images Folder Name is empty in Settings.');
           }
           attachId = await findDriveFolderByName(s.attachmentsFolderName, token);
+          if (!attachId) {
+            throw new Error(`Folder "${s.attachmentsFolderName}" not found in Google Drive. Create it in Drive or enter its Folder ID manually.`);
+          }
           saveSetting(STORAGE_KEYS.attachmentsFolderId, attachId);
           els.attachmentsFolderIdInput.value = attachId;
         }
 
         return { vaultId, attachId };
+      }
+
+      async function resolveYoutubeTargetFolder(token) {
+        const vaultId = await resolveVaultRootFolder(token);
+        let youtubeFolderId = await findDriveFolderByName(YOUTUBE_SUBFOLDER_NAME, token, vaultId);
+        if (!youtubeFolderId) {
+          youtubeFolderId = await createDriveSubfolder(YOUTUBE_SUBFOLDER_NAME, vaultId, token);
+        }
+        return youtubeFolderId;
       }
 
       async function uploadMultipartToDrive({ filename, mimeType, parentId, contentBlob, token }) {
@@ -1020,7 +1246,7 @@
       }
 
       // =========================================================================
-      // 7. IMAGE ORIENTATION, DOWNSCALING & CROPPING
+      // 7. IMAGE ORIENTATION, DOWNSCALING & CROPPING (HANDWRITTEN MODE)
       // =========================================================================
       async function loadOrientedScaledCanvas(file, maxSide = 2048) {
         let source = null;
@@ -1089,7 +1315,6 @@
           const h = canvas.height;
           let [ymin, xmin, ymax, xmax] = box2d.map(Number);
 
-          // Ensure proper ordering & clamping in normalized 0..1000
           if (ymin > ymax) [ymin, ymax] = [ymax, ymin];
           if (xmin > xmax) [xmin, xmax] = [xmax, xmin];
 
@@ -1126,8 +1351,68 @@
       }
 
       // =========================================================================
-      // 8. GEMINI VISION REST API (STATELESS inlineData + STRICT responseSchema)
+      // 8. GEMINI REST API CALLS (VISION + YOUTUBE WITH 503 BACKOFF)
       // =========================================================================
+      async function fetchGeminiWithBackoff(model, payload, apiKey, onRetryStatus = null) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const maxAttempts = 4; // 1 initial attempt + up to 3 exponential retries
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          let response;
+          try {
+            response = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          } catch (netErr) {
+            if (attempt < maxAttempts) {
+              const backoffMs = Math.pow(2, attempt) * 1000 + Math.floor(Math.random() * 400);
+              if (onRetryStatus) {
+                onRetryStatus(`Network hiccup. Retrying in ${Math.round(backoffMs / 1000)}s (attempt ${attempt + 1}/${maxAttempts})...`);
+              }
+              await new Promise((r) => setTimeout(r, backoffMs));
+              continue;
+            }
+            throw new Error(`Network error contacting Gemini API: ${netErr.message}`);
+          }
+
+          if (response.ok) {
+            const data = await response.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) {
+              const finishReason = data?.candidates?.[0]?.finishReason || 'unknown';
+              throw new Error(`Gemini returned empty content (finishReason: ${finishReason}).`);
+            }
+            try {
+              return JSON.parse(rawText);
+            } catch (e) {
+              throw new Error(`Gemini returned malformed JSON: ${e.message}`);
+            }
+          }
+
+          const errJson = await response.json().catch(() => ({}));
+          const msg = errJson?.error?.message || response.statusText;
+
+          if ((response.status === 503 || response.status === 429) && attempt < maxAttempts) {
+            const backoffMs = Math.pow(2, attempt) * 1000 + Math.floor(Math.random() * 500);
+            if (onRetryStatus) {
+              onRetryStatus(`Gemini busy (${response.status}). Retrying in ${Math.round(backoffMs / 1000)}s (${attempt}/${maxAttempts - 1})...`);
+            }
+            await new Promise((r) => setTimeout(r, backoffMs));
+            continue;
+          }
+
+          if (response.status === 400 || response.status === 403) {
+            throw new Error(`Gemini API rejected request (${response.status}): ${msg}. Check your API Key and model name.`);
+          }
+          if (response.status === 404) {
+            throw new Error(`Gemini model "${model}" not found (404).`);
+          }
+          throw new Error(`Gemini API error (${response.status}): ${msg}`);
+        }
+      }
+
       async function callGeminiVision(base64Jpeg) {
         const s = loadSettings();
         const apiKey = s.geminiApiKey.trim();
@@ -1136,8 +1421,6 @@
         if (!apiKey) {
           throw new Error('Gemini API Key is missing. Add it in Settings before capturing.');
         }
-
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
         const systemPrompt = [
           'You transcribe handwritten notes into clean, well-structured Obsidian Markdown.',
@@ -1212,44 +1495,152 @@
           }
         };
 
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
+        return fetchGeminiWithBackoff(model, payload, apiKey);
+      }
 
-        if (!response.ok) {
-          const errJson = await response.json().catch(() => ({}));
-          const msg = errJson?.error?.message || response.statusText;
-          if (response.status === 400 || response.status === 403) {
-            throw new Error(`Gemini API rejected request (${response.status}): ${msg}. Check your API Key and model name.`);
+      async function callGeminiYoutube(normalizedUrl, videoId, onRetryStatus) {
+        const s = loadSettings();
+        const apiKey = s.geminiApiKey.trim();
+        if (!apiKey) {
+          throw new Error('Gemini API Key is missing. Add it in Settings first.');
+        }
+
+        const systemPrompt = [
+          'You are a senior mechanical and systems engineer creating comprehensive, deeply technical Obsidian study notes from engineering YouTube videos.',
+          'Return valid JSON matching the required schema.',
+          'Rules:',
+          '1. title: Extract the exact, clean title of the YouTube video (no channel name suffix unless part of the title).',
+          '2. channel: Extract the YouTube channel or creator name.',
+          '3. tags: Provide 5 to 6 lowercase, hyphenated topic tags (no # prefix) describing the core engineering concepts in the video. Do NOT include "youtube-notes" here (it will be added automatically).',
+          '4. markdown_body: Write deep, structured technical notes in Obsidian Markdown (do NOT include YAML frontmatter in markdown_body).',
+          '   - Start the body immediately with `## TL;DR` summarizing the core engineering thesis, key quantitative takeaways, and main conclusions.',
+          '   - Follow with logically organized `##` and `###` sections covering all key concepts, physical principles, mathematical derivations, design rules, numerical parameters, and engineering trade-offs.',
+          '   - Default to SI units (m, mm, kg, N, Pa, MPa, GPa, J, W, K, rad/s). Convert imperial/non-SI values from the video to SI, showing the original unit in parentheses if helpful.',
+          '   - Reference relevant engineering standards (ISO, ASME, ASTM, DIN, IEEE) wherever applicable.',
+          '   - Format all equations, variables, and derivations in clean LaTeX (`$...$` inline and `$$...$$` display blocks).',
+          '   - Redraw clear flowcharts, block diagrams, control loops, and state machines in valid fenced ```mermaid code blocks.',
+          `   - Embed clickable YouTube timestamp links formatted strictly as \`[MM:SS](https://www.youtube.com/watch?v=${videoId}&t=XXs)\` (or \`[HH:MM:SS](...)\` for videos >= 1 hour, where \`XX\` is the integer timestamp in seconds) on key concepts, major section headers, equations, and complex on-screen visuals (CAD models, hardware teardowns, FEA plots, lab test charts) that cannot be redrawn in Mermaid.`
+        ].join('\n');
+
+        const payload = {
+          systemInstruction: {
+            parts: [{ text: systemPrompt }]
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  fileData: {
+                    fileUri: normalizedUrl
+                  }
+                },
+                {
+                  text: `Analyze this engineering YouTube video (${normalizedUrl}) and generate structured Obsidian Markdown notes with SI units, engineering standards, LaTeX equations, Mermaid diagrams, and clickable timestamp links.`
+                }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                title: {
+                  type: 'STRING',
+                  description: 'Clean, descriptive title of the YouTube video.'
+                },
+                channel: {
+                  type: 'STRING',
+                  description: 'Name of the YouTube channel.'
+                },
+                tags: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                  description: '5 to 6 lowercase, hyphenated topic tags without # prefix.'
+                },
+                markdown_body: {
+                  type: 'STRING',
+                  description: 'Full structured Markdown body starting with ## TL;DR, containing LaTeX, Mermaid diagrams, and clickable YouTube timestamp links.'
+                }
+              },
+              required: ['title', 'channel', 'tags', 'markdown_body']
+            }
           }
-          if (response.status === 404) {
-            throw new Error(`Gemini model "${model}" not found (404). Select another model in Settings.`);
-          }
-          throw new Error(`Gemini API error (${response.status}): ${msg}`);
-        }
+        };
 
-        const data = await response.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          const finishReason = data?.candidates?.[0]?.finishReason || 'unknown';
-          throw new Error(`Gemini returned empty content (finishReason: ${finishReason}).`);
-        }
-
-        let parsed;
-        try {
-          parsed = JSON.parse(rawText);
-        } catch (e) {
-          throw new Error(`Gemini returned malformed JSON: ${e.message}`);
-        }
-
-        return parsed;
+        return fetchGeminiWithBackoff(YOUTUBE_MODEL, payload, apiKey, onRetryStatus);
       }
 
       // =========================================================================
-      // 9. OBSIDIAN MARKDOWN & FILENAME FORMATTING
+      // 9. YOUTUBE URL PARSING & OBSIDIAN MARKDOWN FORMATTING
       // =========================================================================
+      function normalizeYouTubeUrl(rawInput) {
+        const text = String(rawInput || '').trim();
+        if (!text) return null;
+
+        // Extract first HTTP(S) URL in case iOS Share Sheet includes video title text
+        const urlMatch = text.match(/https?:\/\/[^\s<>"']+/i);
+        const candidate = urlMatch ? urlMatch[0] : text;
+
+        let parsed;
+        try {
+          parsed = new URL(candidate);
+        } catch (_) {
+          return null;
+        }
+
+        const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+        let videoId = null;
+
+        if (host === 'youtu.be') {
+          const seg = parsed.pathname.split('/').filter(Boolean)[0];
+          if (seg) videoId = seg;
+        } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+          if (parsed.pathname === '/watch') {
+            videoId = parsed.searchParams.get('v');
+          } else {
+            const parts = parsed.pathname.split('/').filter(Boolean);
+            if (parts.length >= 2 && ['shorts', 'live', 'embed', 'v'].includes(parts[0])) {
+              videoId = parts[1];
+            }
+          }
+        }
+
+        if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+          return null;
+        }
+
+        return {
+          videoId,
+          normalizedUrl: `https://www.youtube.com/watch?v=${videoId}`
+        };
+      }
+
+      function updateYoutubeUrlInputFeedback() {
+        const raw = els.youtubeUrlInput.value;
+        els.clearYoutubeUrlBtn.classList.toggle('hidden', !raw.trim());
+
+        if (!raw.trim()) {
+          els.youtubeUrlFeedback.classList.add('hidden');
+          els.youtubeUrlFeedback.innerHTML = '';
+          return null;
+        }
+
+        const parsed = normalizeYouTubeUrl(raw);
+        els.youtubeUrlFeedback.classList.remove('hidden');
+
+        if (parsed) {
+          els.youtubeUrlFeedback.className = 'rounded-xl bg-emerald-950/40 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-300 flex items-center gap-2';
+          els.youtubeUrlFeedback.innerHTML = `<span class="shrink-0">&#10003;</span><span class="truncate font-mono text-[11px]">${parsed.normalizedUrl}</span>`;
+        } else {
+          els.youtubeUrlFeedback.className = 'rounded-xl bg-amber-950/40 border border-amber-500/30 px-3 py-2 text-xs text-amber-300 flex items-center gap-2';
+          els.youtubeUrlFeedback.innerHTML = `<span class="shrink-0">!</span><span>Enter a valid public YouTube link (watch, youtu.be, m.youtube.com, or shorts).</span>`;
+        }
+        return parsed;
+      }
+
       function getLocalTimestampParts(date = new Date()) {
         const pad2 = (n) => String(n).padStart(2, '0');
         const yyyy = date.getFullYear();
@@ -1275,6 +1666,17 @@
         return clean || 'untitled-note';
       }
 
+      function sanitizeVideoFilename(title) {
+        const clean = String(title || 'YouTube Video Notes')
+          .replace(/[:]/g, ' -')
+          .replace(/[\\/*?"<>|#^[\]]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 120)
+          .trim();
+        return clean || 'YouTube Video Notes';
+      }
+
       function sanitizeTag(tag) {
         return String(tag || '')
           .toLowerCase()
@@ -1288,7 +1690,6 @@
         const slug = slugifyTitle(noteState.title);
         const mdFilename = `${ts.filePrefix}-${slug}.md`;
 
-        // Map sketch.index -> pngFilename
         const indexToFilename = new Map();
         const namedCrops = cropsWithBlobs.map((item, seqIdx) => {
           const pngFilename = `${ts.filePrefix}-${slug}-sketch-${seqIdx}.png`;
@@ -1300,7 +1701,6 @@
           };
         });
 
-        // Replace every {{SKETCH_i}} token in markdown_body
         let body = String(noteState.markdownBody || '');
         body = body.replace(/\{\{SKETCH_(\d+)\}\}/g, (_, idxStr) => {
           const idx = Number(idxStr);
@@ -1310,14 +1710,11 @@
           return '';
         });
 
-        // Clean up any triple+ blank lines caused by deleted sketch placeholders
         body = body.replace(/\n{3,}/g, '\n\n').trim();
 
-        // Count fenced mermaid blocks
         const mermaidMatches = body.match(/```mermaid\b/gi);
         const mermaidCount = mermaidMatches ? mermaidMatches.length : 0;
 
-        // Build deduplicated YAML tags list always including handwritten
         const tagSet = new Set(['handwritten']);
         if (Array.isArray(noteState.tags)) {
           noteState.tags.forEach((t) => {
@@ -1342,16 +1739,85 @@
           ''
         ].join('\n');
 
-        const finalMarkdown = `${frontmatter}\n${body}\n`;
-
         noteState.preparedCrops = namedCrops;
-        noteState.finalMarkdown = finalMarkdown;
+        noteState.finalMarkdown = `${frontmatter}\n${body}\n`;
         noteState.mdFilename = mdFilename;
         noteState.mermaidCount = mermaidCount;
       }
 
+      function buildYoutubeObsidianMarkdown() {
+        const ts = getLocalTimestampParts(new Date());
+        const videoTitle = String(noteState.title || 'YouTube Video Notes').trim();
+        const channelName = String(noteState.channel || 'Unknown Channel').trim();
+        const videoId = noteState.youtubeVideoId;
+        const cleanUrl = noteState.youtubeUrl;
+
+        const mdFilename = `${sanitizeVideoFilename(videoTitle)}.md`;
+
+        let body = String(noteState.markdownBody || '').trim();
+        // Strip accidental frontmatter if model emitted one
+        body = body.replace(/^---[\s\S]*?---\s*/m, '').trim();
+
+        // Normalize all [MM:SS](youtube-url) or [HH:MM:SS](youtube-url) links to canonical ?v=ID&t=XXs
+        body = body.replace(
+          /\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(https?:\/\/(?:www\.\vert{}m\.)?(?:youtube\.com\/watch\?[^)\s]*\vert{}youtu\.be\/[^)\s]*)\)/gi,
+          (_, label) => {
+            const parts = label.split(':').map(Number);
+            let totalSec = 0;
+            if (parts.length === 3) totalSec = parts[0] * 3600 + parts[1] * 60 + parts[2];
+            else if (parts.length === 2) totalSec = parts[0] * 60 + parts[1];
+            return `[${label}](https://www.youtube.com/watch?v=${videoId}&t=${totalSec}s)`;
+          }
+        );
+
+        // Ensure body starts with ## TL;DR
+        if (!/^##\s+TL;DR\b/i.test(body)) {
+          body = `## TL;DR\n\n${body}`;
+        }
+
+        const mermaidMatches = body.match(/```mermaid\b/gi);
+        const mermaidCount = mermaidMatches ? mermaidMatches.length : 0;
+
+        const timestampMatches = body.match(/\[\d{1,2}:\d{2}(?::\d{2})?\]\(https:\/\/www\.youtube\.com\/watch\?v=[^)]+&t=\d+s\)/g);
+        const timestampCount = timestampMatches ? timestampMatches.length : 0;
+
+        // Build YAML tags: youtube-notes + up to 6 lowercase hyphenated topic tags
+        const tagSet = new Set(['youtube-notes']);
+        if (Array.isArray(noteState.tags)) {
+          for (const rawTag of noteState.tags) {
+            if (tagSet.size >= 7) break;
+            const st = sanitizeTag(rawTag);
+            if (st) tagSet.add(st);
+          }
+        }
+        const tagsYaml = Array.from(tagSet)
+          .map((t) => `  - ${t}`)
+          .join('\n');
+
+        const escapedTitle = videoTitle.replace(/"/g, '\\"');
+        const escapedChannel = channelName.replace(/"/g, '\\"');
+
+        const frontmatter = [
+          '---',
+          `title: "${escapedTitle}"`,
+          `source: "${cleanUrl}"`,
+          `channel: "${escapedChannel}"`,
+          `created: ${ts.dateStr}`,
+          'tags:',
+          tagsYaml,
+          '---',
+          ''
+        ].join('\n');
+
+        noteState.preparedCrops = [];
+        noteState.finalMarkdown = `${frontmatter}\n${body}\n`;
+        noteState.mdFilename = mdFilename;
+        noteState.mermaidCount = mermaidCount;
+        noteState.timestampCount = timestampCount;
+      }
+
       // =========================================================================
-      // 10. INTERACTIVE TOUCH CROP EDITOR
+      // 10. INTERACTIVE TOUCH CROP EDITOR (HANDWRITTEN MODE)
       // =========================================================================
       const BOX_COLORS = ['#a855f7', '#06b6d4', '#f59e0b', '#10b981', '#ec4899', '#3b82f6'];
 
@@ -1371,7 +1837,6 @@
           sketch.color = color;
           const [ymin, xmin, ymax, xmax] = sketch.box_2d;
 
-          // 1. Overlay Rectangle
           const boxEl = document.createElement('div');
           boxEl.className = 'crop-box';
           boxEl.style.top = `${ymin / 10}%`;
@@ -1382,17 +1847,14 @@
           boxEl.style.backgroundColor = `${color}24`;
           boxEl.style.cursor = 'move';
 
-          // Badge label
           const badge = document.createElement('span');
           badge.className = 'absolute -top-6 left-0 px-1.5 py-0.5 rounded text-[10px] font-bold text-white shadow pointer-events-none whitespace-nowrap';
           badge.style.backgroundColor = color;
           badge.textContent = `#${idx + 1} ${sketch.label}`;
           boxEl.appendChild(badge);
 
-          // Move drag on box interior
           attachBoxPointerDrag(boxEl, sketch, 'move');
 
-          // 8 Resize Handles (4 corners + 4 midpoints)
           const handles = [
             { mode: 'nw', top: '0%', left: '0%', cursor: 'nwse-resize' },
             { mode: 'n',  top: '0%', left: '50%', cursor: 'ns-resize' },
@@ -1422,7 +1884,6 @@
 
           els.cropOverlaysLayer.appendChild(boxEl);
 
-          // 2. List Item Row below Image
           const row = document.createElement('div');
           row.className = 'rounded-xl bg-obsidian-bg border border-obsidian-border px-3 py-2 flex items-center justify-between gap-2';
 
@@ -1463,7 +1924,6 @@
           delBtn.className = 'touch-target px-2.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 text-red-300 text-xs font-semibold';
           delBtn.textContent = 'Delete';
           delBtn.addEventListener('click', () => {
-            // Remove {{SKETCH_i}} token from markdownBody
             const tokenRegex = new RegExp(`\\{\\{SKETCH_${sketch.index}\\}\\}`, 'g');
             noteState.markdownBody = noteState.markdownBody.replace(tokenRegex, '');
             noteState.sketches = noteState.sketches.filter((s) => s.id !== sketch.id);
@@ -1491,7 +1951,7 @@
           const startX = e.clientX;
           const startY = e.clientY;
           const [origYmin, origXmin, origYmax, origXmax] = [...sketch.box_2d];
-          const minSize = 40; // minimum 4% width/height in 0..1000 space
+          const minSize = 40;
 
           const onPointerMove = (moveEvt) => {
             moveEvt.preventDefault();
@@ -1532,7 +1992,6 @@
               Math.round(xmax)
             ];
 
-            // Live update box position without full DOM rebuild during active drag
             const boxEl = mode === 'move' ? targetEl : targetEl.parentElement;
             if (boxEl) {
               boxEl.style.top = `${sketch.box_2d[0] / 10}%`;
@@ -1568,7 +2027,7 @@
       }
 
       // =========================================================================
-      // 11. PIPELINE EXECUTION (CAPTURE -> GEMINI -> CROP -> DRIVE UPLOAD)
+      // 11. PIPELINE EXECUTION: HANDWRITTEN & YOUTUBE
       // =========================================================================
       async function handleSelectedFile(file) {
         if (!file) return;
@@ -1584,30 +2043,25 @@
         }
 
         wipeNoteMemory();
-        resetStepperDescriptions();
+        noteState.pipelineMode = 'handwritten';
+        configureStepperForMode('handwritten');
         showView('processing');
 
-        // Pre-warm or acquire Google OAuth token while user gesture context is fresh
-        // (If already cached and valid, returns immediately; otherwise prompts cleanly)
         let tokenPromise = null;
         try {
           if (!authState.accessToken || (authState.expiresAt - Date.now() <= 60_000)) {
             tokenPromise = ensureGoogleToken(true);
           }
-        } catch (_) {
-          // Will be retried at upload stage
-        }
+        } catch (_) {}
 
         let currentStep = 1;
         try {
-          // Step 1: Prepare Photo
           setStepperState(1, 'active', 'Orienting & downscaling photo...');
           const { canvas, jpegDataUrl, base64Jpeg } = await loadOrientedScaledCanvas(file, 2048);
           noteState.orientedCanvas = canvas;
           noteState.previewDataUrl = jpegDataUrl;
           setStepperState(1, 'done');
 
-          // Step 2: Transcribe with Gemini
           currentStep = 2;
           setStepperState(2, 'active', `Sending to ${s.geminiModel}...`);
           const result = await callGeminiVision(base64Jpeg);
@@ -1637,7 +2091,6 @@
             await tokenPromise.catch(() => null);
           }
 
-          // Branch: Interactive Tidy-Up vs Auto-Crop & Upload
           const latestSettings = loadSettings();
           if (noteState.sketches.length > 0 && latestSettings.pauseOnSketches) {
             setStepperState(3, 'active', 'Waiting for crop review...');
@@ -1653,6 +2106,85 @@
         }
       }
 
+      async function handleYoutubeSummarize() {
+        const s = loadSettings();
+        if (!s.geminiApiKey.trim()) {
+          showError('Gemini API Key Missing', 'Open Settings and enter your Gemini API Key first.', false);
+          return;
+        }
+        if (!s.googleClientId.trim()) {
+          showError('Google Client ID Missing', 'Open Settings and enter your Google OAuth Web Client ID first.', false);
+          return;
+        }
+
+        const parsed = normalizeYouTubeUrl(els.youtubeUrlInput.value);
+        if (!parsed) {
+          updateYoutubeUrlInputFeedback();
+          els.youtubeUrlInput.focus();
+          return;
+        }
+
+        // Reflect canonical URL in input box
+        els.youtubeUrlInput.value = parsed.normalizedUrl;
+        updateYoutubeUrlInputFeedback();
+
+        wipeNoteMemory();
+        noteState.pipelineMode = 'youtube';
+        noteState.youtubeUrl = parsed.normalizedUrl;
+        noteState.youtubeVideoId = parsed.videoId;
+
+        configureStepperForMode('youtube');
+        showView('processing');
+
+        // Pre-warm Google OAuth token while user tap context is active
+        let tokenPromise = null;
+        try {
+          if (!authState.accessToken || (authState.expiresAt - Date.now() <= 60_000)) {
+            tokenPromise = ensureGoogleToken(true);
+          }
+        } catch (_) {}
+
+        let currentStep = 1;
+        try {
+          // Step 1: Validate URL
+          setStepperState(1, 'active', parsed.normalizedUrl);
+          setStepperState(1, 'done');
+
+          // Step 2: Analyze Video with Gemini 3.5 Flash Lite
+          currentStep = 2;
+          setStepperState(2, 'active', `Analyzing video with ${YOUTUBE_MODEL}...`);
+          const result = await callGeminiYoutube(
+            parsed.normalizedUrl,
+            parsed.videoId,
+            (retryMsg) => setStepperState(2, 'active', retryMsg)
+          );
+
+          noteState.title = result.title || 'YouTube Video Notes';
+          noteState.channel = result.channel || 'Unknown Channel';
+          noteState.tags = Array.isArray(result.tags) ? result.tags : [];
+          noteState.markdownBody = result.markdown_body || '';
+          setStepperState(2, 'done');
+
+          // Step 3: Format Obsidian Markdown
+          currentStep = 3;
+          setStepperState(3, 'active', 'Formatting YAML, LaTeX, Mermaid & timestamps...');
+          buildYoutubeObsidianMarkdown();
+          setStepperState(3, 'done');
+
+          if (tokenPromise) {
+            await tokenPromise.catch(() => null);
+          }
+
+          // Step 4: Upload to Drive (Mike's Vault / YouTube)
+          currentStep = 4;
+          await executeDriveUpload();
+        } catch (err) {
+          setStepperState(currentStep, 'error', err.message);
+          const hasRecoverableData = Boolean(noteState.finalMarkdown || noteState.markdownBody);
+          showError('YouTube Summarization Error', err.message, hasRecoverableData);
+        }
+      }
+
       async function finalizeCropsAndUpload() {
         showView('processing');
         setStepperState(1, 'done');
@@ -1660,7 +2192,6 @@
 
         let step = 3;
         try {
-          // Step 3: Crop Sketches
           setStepperState(3, 'active', `Cropping ${noteState.sketches.length} sketch(es)...`);
           const cropsWithBlobs = [];
           for (const sk of noteState.sketches) {
@@ -1673,7 +2204,6 @@
           buildObsidianMarkdownAndArtifacts(cropsWithBlobs);
           setStepperState(3, 'done');
 
-          // Step 4: Upload to Drive
           step = 4;
           await executeDriveUpload();
         } catch (err) {
@@ -1688,6 +2218,7 @@
       }
 
       async function executeDriveUpload() {
+        const isYoutube = noteState.pipelineMode === 'youtube';
         showView('processing');
         setStepperState(1, 'done');
         setStepperState(2, 'done');
@@ -1696,48 +2227,66 @@
 
         try {
           const token = await ensureGoogleToken(true);
-          setStepperState(4, 'active', 'Locating Obsidian vault folders...');
-          const { vaultId, attachId } = await resolveTargetFolders(token);
+          const s = loadSettings();
+          const vaultName = s.vaultFolderName || "Mike's Vault";
 
-          // 1. Upload all cropped PNGs first
-          for (let i = 0; i < noteState.preparedCrops.length; i++) {
-            const crop = noteState.preparedCrops[i];
-            setStepperState(4, 'active', `Uploading image ${i + 1}/${noteState.preparedCrops.length}...`);
-            await uploadMultipartToDrive({
-              filename: crop.filename,
-              mimeType: 'image/png',
-              parentId: attachId,
-              contentBlob: crop.blob,
-              token
-            });
+          let markdownParentId;
+          if (isYoutube) {
+            setStepperState(4, 'active', `Locating ${vaultName}/${YOUTUBE_SUBFOLDER_NAME}...`);
+            markdownParentId = await resolveYoutubeTargetFolder(token);
+          } else {
+            setStepperState(4, 'active', 'Locating Obsidian vault folders...');
+            const { vaultId, attachId } = await resolveTargetFolders(token);
+            markdownParentId = vaultId;
+
+            for (let i = 0; i < noteState.preparedCrops.length; i++) {
+              const crop = noteState.preparedCrops[i];
+              setStepperState(4, 'active', `Uploading image ${i + 1}/${noteState.preparedCrops.length}...`);
+              await uploadMultipartToDrive({
+                filename: crop.filename,
+                mimeType: 'image/png',
+                parentId: attachId,
+                contentBlob: crop.blob,
+                token
+              });
+            }
           }
 
-          // 2. Upload the Markdown file next
           setStepperState(4, 'active', `Uploading ${noteState.mdFilename}...`);
           const mdBlob = new Blob([noteState.finalMarkdown], { type: 'text/markdown;charset=utf-8' });
           await uploadMultipartToDrive({
             filename: noteState.mdFilename,
             mimeType: 'text/markdown',
-            parentId: vaultId,
+            parentId: markdownParentId,
             contentBlob: mdBlob,
             token
           });
 
           setStepperState(4, 'done');
 
-          // Capture summary metrics before wiping RAM
           const summaryTitle = noteState.title;
           const summaryFilename = noteState.mdFilename;
           const summaryMermaid = noteState.mermaidCount;
-          const summarySketches = noteState.preparedCrops.length;
+          const summarySecondary = isYoutube ? noteState.timestampCount : noteState.preparedCrops.length;
 
-          // Wipe sensitive note & image data immediately after upload
           wipeNoteMemory();
+
+          if (isYoutube) {
+            els.resultSyncedBadge.textContent = `Synced to ${vaultName} / ${YOUTUBE_SUBFOLDER_NAME}`;
+            els.resultSecondaryLabel.textContent = 'Clickable Timestamps';
+            els.snapNextLabel.textContent = 'Summarize Another Video';
+            els.youtubeUrlInput.value = '';
+            updateYoutubeUrlInputFeedback();
+          } else {
+            els.resultSyncedBadge.textContent = 'Synced to Obsidian Vault';
+            els.resultSecondaryLabel.textContent = 'Cropped Images Uploaded';
+            els.snapNextLabel.textContent = 'Snap Next Note';
+          }
 
           els.resultNoteTitle.textContent = summaryTitle;
           els.resultFilename.textContent = summaryFilename;
           els.resultMermaidCount.textContent = String(summaryMermaid);
-          els.resultSketchCount.textContent = String(summarySketches);
+          els.resultSketchCount.textContent = String(summarySecondary);
           showView('success');
         } catch (err) {
           setStepperState(4, 'error', err.message);
@@ -1746,8 +2295,12 @@
       }
 
       function showError(heading, message, enableRecovery) {
+        const isYoutube = noteState.pipelineMode === 'youtube';
         els.errorHeading.textContent = heading;
         els.errorMessage.textContent = message;
+        els.downloadLocallyLabel.textContent = isYoutube
+          ? 'Download Locally (.md)'
+          : 'Download Locally (.md + PNGs)';
         els.recoveryActionsGroup.classList.toggle('hidden', !enableRecovery);
         showView('error');
       }
@@ -1766,19 +2319,23 @@
       async function downloadLocallyFallback() {
         try {
           if (!noteState.finalMarkdown && noteState.markdownBody) {
-            const cropsWithBlobs = [];
-            for (const sk of noteState.sketches) {
-              if (noteState.orientedCanvas) {
-                const blob = await cropBoxToPngBlob(noteState.orientedCanvas, sk.box_2d, 0.02);
-                cropsWithBlobs.push({ index: sk.index, blob });
+            if (noteState.pipelineMode === 'youtube') {
+              buildYoutubeObsidianMarkdown();
+            } else {
+              const cropsWithBlobs = [];
+              for (const sk of noteState.sketches) {
+                if (noteState.orientedCanvas) {
+                  const blob = await cropBoxToPngBlob(noteState.orientedCanvas, sk.box_2d, 0.02);
+                  cropsWithBlobs.push({ index: sk.index, blob });
+                }
               }
+              buildObsidianMarkdownAndArtifacts(cropsWithBlobs);
             }
-            buildObsidianMarkdownAndArtifacts(cropsWithBlobs);
           }
 
           if (noteState.finalMarkdown) {
             const mdBlob = new Blob([noteState.finalMarkdown], { type: 'text/markdown;charset=utf-8' });
-            triggerBlobDownload(mdBlob, noteState.mdFilename || 'handwritten-note.md');
+            triggerBlobDownload(mdBlob, noteState.mdFilename || 'obsidian-note.md');
           }
 
           noteState.preparedCrops.forEach((crop, idx) => {
@@ -1795,13 +2352,16 @@
       // 12. EVENT LISTENERS & INITIALIZATION
       // =========================================================================
       function bindEvents() {
-        // File protocol check
         if (window.location.protocol === 'file:') {
           els.fileProtocolBanner.classList.remove('hidden');
         }
         els.dismissFileBannerBtn.addEventListener('click', () => {
           els.fileProtocolBanner.classList.add('hidden');
         });
+
+        // Top Mode Switcher Tabs
+        els.tabHandwrittenBtn.addEventListener('click', () => setActiveAppMode('handwritten'));
+        els.tabYoutubeBtn.addEventListener('click', () => setActiveAppMode('youtube'));
 
         // Header Drive Auth Badge
         els.driveAuthBadge.addEventListener('click', async () => {
@@ -1885,28 +2445,24 @@
             const s = loadSettings();
             const lines = [];
 
-            // Vault folder check
-            let vaultId = s.vaultFolderId.trim();
-            if (vaultId) {
-              vaultId = await verifyDriveFolderId(vaultId, 'Markdown Folder', token);
-              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Markdown Folder verified (ID: <code class="font-mono text-[11px]">${vaultId}</code>)</span></div>`);
-            } else {
-              vaultId = await findDriveFolderByName(s.vaultFolderName, token);
-              saveSetting(STORAGE_KEYS.vaultFolderId, vaultId);
-              els.vaultFolderIdInput.value = vaultId;
-              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Located "${s.vaultFolderName}" &rarr; <code class="font-mono text-[11px]">${vaultId}</code></span></div>`);
-            }
+            const vaultId = await resolveVaultRootFolder(token);
+            lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Vault Root "${s.vaultFolderName}" &rarr; <code class="font-mono text-[11px]">${vaultId}</code></span></div>`);
 
-            // Attachments folder check
+            const ytFolderId = await resolveYoutubeTargetFolder(token);
+            lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>YouTube Subfolder &rarr; <code class="font-mono text-[11px]">${ytFolderId}</code></span></div>`);
+
             let attachId = s.attachmentsFolderId.trim();
             if (attachId) {
               attachId = await verifyDriveFolderId(attachId, 'Images Folder', token);
-              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Images Folder verified (ID: <code class="font-mono text-[11px]">${attachId}</code>)</span></div>`);
+              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Images Folder verified &rarr; <code class="font-mono text-[11px]">${attachId}</code></span></div>`);
             } else {
               attachId = await findDriveFolderByName(s.attachmentsFolderName, token);
+              if (!attachId) {
+                throw new Error(`Folder "${s.attachmentsFolderName}" not found in Google Drive.`);
+              }
               saveSetting(STORAGE_KEYS.attachmentsFolderId, attachId);
               els.attachmentsFolderIdInput.value = attachId;
-              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Located "${s.attachmentsFolderName}" &rarr; <code class="font-mono text-[11px]">${attachId}</code></span></div>`);
+              lines.push(`<div class="flex items-start gap-2 text-emerald-300"><span>&#10003;</span><span>Images Folder "${s.attachmentsFolderName}" &rarr; <code class="font-mono text-[11px]">${attachId}</code></span></div>`);
             }
 
             els.folderTestResult.innerHTML = lines.join('');
@@ -1926,17 +2482,18 @@
             els.folderTestResult.classList.add('hidden');
             els.folderTestResult.innerHTML = '';
             syncUIWithSettings();
+            showHomeViewForActiveMode();
           }
         });
 
-        // Main Screen Mode Switch
+        // Handwritten Sketch Mode Toggle
         els.modeToggleBtn.addEventListener('click', () => {
           const s = loadSettings();
           saveSetting(STORAGE_KEYS.pauseOnSketches, !s.pauseOnSketches);
           syncUIWithSettings();
         });
 
-        // Capture Buttons & File Inputs
+        // Handwritten Capture Buttons & File Inputs
         els.takePhotoBtn.addEventListener('click', () => {
           els.cameraInput.click();
         });
@@ -1954,6 +2511,43 @@
           }
         });
 
+        // YouTube Input, Paste, Clear & Submit
+        els.youtubeUrlInput.addEventListener('input', updateYoutubeUrlInputFeedback);
+        els.youtubeUrlInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleYoutubeSummarize();
+          }
+        });
+
+        els.clearYoutubeUrlBtn.addEventListener('click', () => {
+          els.youtubeUrlInput.value = '';
+          updateYoutubeUrlInputFeedback();
+          els.youtubeUrlInput.focus();
+        });
+
+        els.pasteYoutubeUrlBtn.addEventListener('click', async () => {
+          try {
+            if (!navigator.clipboard || !navigator.clipboard.readText) {
+              throw new Error('Clipboard API unavailable');
+            }
+            const clipText = await navigator.clipboard.readText();
+            if (clipText) {
+              els.youtubeUrlInput.value = clipText.trim();
+              updateYoutubeUrlInputFeedback();
+            } else {
+              els.youtubeUrlInput.focus();
+            }
+          } catch (_) {
+            els.youtubeUrlInput.focus();
+            els.youtubeUrlFeedback.classList.remove('hidden');
+            els.youtubeUrlFeedback.className = 'rounded-xl bg-obsidian-bg border border-obsidian-border px-3 py-2 text-xs text-obsidian-muted flex items-center gap-2';
+            els.youtubeUrlFeedback.innerHTML = '<span>Tap inside the URL field and select Paste.</span>';
+          }
+        });
+
+        els.summarizeYoutubeBtn.addEventListener('click', handleYoutubeSummarize);
+
         // Crop Editor Controls
         els.addSketchBoxBtn.addEventListener('click', addManualSketchBox);
         els.confirmCropUploadBtn.addEventListener('click', () => {
@@ -1961,7 +2555,7 @@
         });
         els.cancelCropEditorBtn.addEventListener('click', () => {
           wipeNoteMemory();
-          showView('capture');
+          showHomeViewForActiveMode();
         });
 
         // Crop Preview Modal
@@ -1979,11 +2573,14 @@
         // Processing / Error / Success Navigation
         els.cancelProcessingBtn.addEventListener('click', () => {
           wipeNoteMemory();
-          showView('capture');
+          showHomeViewForActiveMode();
         });
 
         els.retryDriveUploadBtn.addEventListener('click', () => {
           if (noteState.finalMarkdown) {
+            executeDriveUpload();
+          } else if (noteState.pipelineMode === 'youtube') {
+            buildYoutubeObsidianMarkdown();
             executeDriveUpload();
           } else {
             finalizeCropsAndUpload();
@@ -1994,19 +2591,19 @@
 
         els.errorResetBtn.addEventListener('click', () => {
           wipeNoteMemory();
-          showView('capture');
+          showHomeViewForActiveMode();
         });
 
         els.snapNextNoteBtn.addEventListener('click', () => {
           wipeNoteMemory();
-          showView('capture');
+          showHomeViewForActiveMode();
         });
       }
 
       // Initialize App
       bindEvents();
       syncUIWithSettings();
-      showView('capture');
+      showHomeViewForActiveMode();
     })();
   </script>
 </body>
